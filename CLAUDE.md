@@ -74,9 +74,11 @@ Releases are automatic: merging to `main` publishes a patch version.
 The green CI run does not bump in two cases:
 
 - **Dependency updates.** Renovate merges, and any commit whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`, are on a denylist in the workflow's `if:`. A daily scheduled run (09:00 UTC) releases them: it bumps only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI is green on the tip of `main`. A `uv.lock`-only change never releases.
-- **`main` moved on.** If another commit landed after the one CI validated, that run skips; the newer commit's own CI run does the bump.
+- **`main` moved on.** If another commit landed after the one CI validated, that run skips and leaves the bump to the newer commit's CI run. If that run doesn't bump either (the newer commit failed CI or is a dependency update), the daily run releases the change once CI on `main` is green.
 
-Minor and major bumps are never automatic: run **Arthur Common Version Bump** manually (`workflow_dispatch`) with the bump type.
+The daily run measures from the newest "Bump version" commit, not from the newest release tag, so it never retries a failed release. It only warns that the bump commit has no tag; re-run **Arthur Common Release** manually.
+
+Minor and major bumps are never automatic: run **Arthur Common Version Bump** manually (`workflow_dispatch`) with the bump type. Manual dispatch does not check CI: it bumps the tip of `main` as-is, and that bump publishes. Confirm CI on `main` is green before dispatching.
 
 ### CODEOWNERS
 
@@ -258,7 +260,7 @@ pre-commit run --all-files
 - [arthur-common-version-bump.yml](.github/workflows/arthur-common-version-bump.yml) - Patch bump after green CI on `main`, a daily run for unreleased dependency updates, or a manual minor/major bump
 
 **Workflow Trigger:**
-- Commits to `main` trigger CI; a green CI run on `main` triggers the version bump
+- Commits to `main` trigger CI; a green CI run on `main` triggers the version bump, except in the cases listed under Release Process
 - "Bump version" commits trigger PyPI release
 
 ## Important Patterns

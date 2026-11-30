@@ -43,6 +43,10 @@ Releases are automatic. Merging into `main` publishes a new patch version once C
 3. That commit starts **Arthur Common Release**, which publishes to PyPI and tags the release.
 4. Update the package version in the projects that use it (arthur-engine, arthur-scope).
 
-Dependency updates (Renovate merges and `chore(deps)` / `fix(deps)` commits) don't release on their own. A daily run (09:00 UTC) releases them if `pyproject.toml` or `src/` changed since the last release and CI is green; a `uv.lock`-only change never releases. If another commit lands on `main` before a CI run finishes, that run skips the bump and the newer commit's run does it.
+Dependency updates don't release on their own: Renovate merges and commits whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`. A daily run (09:00 UTC) releases them if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI is green; a `uv.lock`-only change never releases.
 
-For a minor or major release, go to **Actions** -> **Arthur Common Version Bump**, click **Run workflow** and pick the bump type.
+If another commit lands on `main` before a CI run finishes, that run skips the bump and the newer commit's run does it. If the newer commit fails CI or is a dependency update, the daily run releases the change instead.
+
+The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** manually.
+
+For a minor or major release, go to **Actions** -> **Arthur Common Version Bump**, click **Run workflow** and pick the bump type. This skips the CI check and publishes whatever is on `main`, so confirm CI on `main` is green first.
