@@ -68,8 +68,13 @@ pre-commit run --all-files    # Run all pre-commit hooks manually
 Releases are automatic: merging to `main` publishes a patch version.
 
 1. **Arthur Common CI** runs on the merge commit.
-2. When it passes, **Arthur Common Version Bump** runs `bump2version patch` and pushes a "Bump version" commit to `main`. Renovate merges are skipped; a weekly scheduled run (Mondays 09:00 UTC) releases them if nothing else has.
+2. When it passes, **Arthur Common Version Bump** runs `bump2version patch` and pushes a "Bump version" commit to `main`.
 3. The "Bump version" commit starts **Arthur Common Release**, which publishes to PyPI and creates the tag.
+
+The green CI run does not bump in two cases:
+
+- **Dependency updates.** Renovate merges, and any commit whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`, are on a denylist in the workflow's `if:`. A daily scheduled run (09:00 UTC) releases them: it bumps only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI is green on the tip of `main`. A `uv.lock`-only change never releases.
+- **`main` moved on.** If another commit landed after the one CI validated, that run skips; the newer commit's own CI run does the bump.
 
 Minor and major bumps are never automatic: run **Arthur Common Version Bump** manually (`workflow_dispatch`) with the bump type.
 
@@ -250,7 +255,7 @@ pre-commit run --all-files
 **GitHub Actions Workflows:**
 - [arthur-common-workflow.yml](.github/workflows/arthur-common-workflow.yml) - Linting and unit tests on push/PR
 - [arthur-common-release.yml](.github/workflows/arthur-common-release.yml) - PyPI build and publish
-- [arthur-common-version-bump.yml](.github/workflows/arthur-common-version-bump.yml) - Patch bump after green CI on `main`, a weekly run for unreleased Renovate merges, or a manual minor/major bump
+- [arthur-common-version-bump.yml](.github/workflows/arthur-common-version-bump.yml) - Patch bump after green CI on `main`, a daily run for unreleased dependency updates, or a manual minor/major bump
 
 **Workflow Trigger:**
 - Commits to `main` trigger CI; a green CI run on `main` triggers the version bump
