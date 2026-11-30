@@ -23,7 +23,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: ${{ env.GIT_DEPTH }}
-          ref: main
+          # Build the "Bump version" commit that triggered this run, not the
+          # tip of main: a re-run must rebuild the same code that create-git-tag
+          # tags, or skip-existing could mix files from two commits in one
+          # release.
+          ref: ${{ github.sha }}
       - uses: ./.github/workflows/composite-actions/setup-git
         with:
           safe-directory: ${{ runner.workspace }}
