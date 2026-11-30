@@ -319,7 +319,7 @@ class ShieldInferenceHallucinationCountAggregation(NumericAggregationFunction):
         query = f"""
             select {", ".join(select_cols)}
             from {dataset.dataset_table_name}
-            where length(list_filter(inference_response.response_rule_results, x -> (x.rule_type = 'ModelHallucinationRuleV2' or x.rule_type = 'ModelHallucinationRule') and x.result = 'Fail')) > 0
+            where length(list_filter(inference_response.response_rule_results, lambda x: (x.rule_type = 'ModelHallucinationRuleV2' or x.rule_type = 'ModelHallucinationRule') and x.result = 'Fail')) > 0
             group by {", ".join(group_by_cols)}
             order by ts desc;
         """
@@ -725,7 +725,7 @@ class ShieldInferenceRuleClaimPassCountAggregation(SketchAggregationFunction):
         # Build main select columns
         main_select_cols = [
             "ts as timestamp",
-            "length(list_filter(rule_results.details.claims, x -> x.valid)) as num_valid_claims",
+            "length(list_filter(rule_results.details.claims, lambda x: x.valid)) as num_valid_claims",
             "rule_results.result as result",
         ]
 
@@ -820,7 +820,7 @@ class ShieldInferenceRuleClaimFailCountAggregation(SketchAggregationFunction):
         # Build main select columns
         main_select_cols = [
             "ts as timestamp",
-            "length(list_filter(rule_results.details.claims, x -> not x.valid)) as num_failed_claims",
+            "length(list_filter(rule_results.details.claims, lambda x: not x.valid)) as num_failed_claims",
             "rule_results.result as result",
         ]
 

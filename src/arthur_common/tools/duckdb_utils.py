@@ -26,7 +26,7 @@ def is_column_possible_segmentation(
         SELECT COUNT(DISTINCT {column_name}) as distinct_count
         FROM {table}
     """
-    result = conn.sql(distinct_count_query).fetchone()
-    distinct_count = result[0] if result else 0
+    rows = conn.sql(distinct_count_query).limit(1).fetchall()
+    distinct_count = rows[0][0] if rows else 0
 
     return distinct_count < segmentation_col_unique_val_limit

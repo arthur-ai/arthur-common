@@ -245,11 +245,11 @@ class BinaryClassifierIntBoolConfusionMatrixAggregationFunction(
         segmentation_cols = [] if not segmentation_cols else segmentation_cols
         # Get the type of prediction column
         type_query = f"SELECT typeof({prediction_col}) as col_type FROM {dataset.dataset_table_name} LIMIT 1"
-        res = ddb_conn.sql(type_query).fetchone()
+        rows = ddb_conn.sql(type_query).limit(1).fetchall()
         # As long as this column exists, we should be able to get the type. This is here to make mypy happy.
-        if not res:
+        if not rows:
             raise ValueError(f"No results found for type query: {type_query}")
-        col_type = res[0].lower()
+        col_type = rows[0][0].lower()
 
         match col_type:
             case "boolean":
@@ -484,11 +484,11 @@ class BinaryClassifierProbabilityThresholdConfusionMatrixAggregationFunction(
                 """
 
         type_query = f"SELECT typeof({gt_values_col}) as col_type FROM {dataset.dataset_table_name} LIMIT 1"
-        res = ddb_conn.sql(type_query).fetchone()
+        rows = ddb_conn.sql(type_query).limit(1).fetchall()
         # As long as this column exists, we should be able to get the type. This is here to make mypy happy.
-        if not res:
+        if not rows:
             raise ValueError(f"No results found for type query: {type_query}")
-        col_type = res[0].lower()
+        col_type = rows[0][0].lower()
 
         match col_type:
             case "boolean":
