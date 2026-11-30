@@ -49,6 +49,6 @@ A green CI run doesn't bump in two cases:
 
 Whatever a skipped run leaves unreleased ships with the next bump. A daily run (09:00 UTC) also bumps, but only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI on `main` is green; docs or `uv.lock` changes wait for the next regular bump. That file filter applies only to the daily run: a non-denylisted commit that changes only `uv.lock` still releases after green CI.
 
-The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** yourself. If `pypi-publish` failed, re-run all jobs. If the version is already on PyPI and only `create-git-tag` failed, use **Re-run failed jobs**: a full re-run uploads the same version again, which PyPI rejects.
+The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** yourself; it skips files PyPI already holds, so a re-run also completes a partial upload or a missing tag.
 
 For a minor or major release, go to **Actions** -> **Arthur Common Version Bump**, click **Run workflow** and pick the bump type. This skips the CI check and publishes whatever is on `main`, so confirm CI on `main` is green first.

@@ -66,6 +66,9 @@ jobs:
           uses: pypa/gh-action-pypi-publish@release/v1
           with:
             packages-dir: dist
+            # A re-run after a partial upload (sdist in, wheel failed) or a
+            # failed tag job must not stop on files PyPI already holds.
+            skip-existing: true
 
   create-git-tag:
     needs: pypi-publish
@@ -161,3 +164,5 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+          # Same as pypi-publish: re-runs must not stop on files PyPI already holds.
+          skip-existing: true
