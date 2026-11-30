@@ -43,10 +43,12 @@ Releases are automatic. Merging into `main` publishes a new patch version once C
 3. That commit starts **Arthur Common Release**, which publishes to PyPI and tags the release.
 4. Update the package version in the projects that use it (arthur-engine, arthur-scope).
 
-Dependency updates don't release on their own: Renovate merges and commits whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`. A daily run (09:00 UTC) releases them if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI is green; a `uv.lock`-only change never releases.
+A green CI run doesn't bump in two cases:
+- Dependency updates: Renovate merges and commits whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`.
+- `main` moved on: another commit landed after the one CI validated, so the bump is left to the newer commit's CI run.
 
-If another commit lands on `main` before a CI run finishes, that run skips the bump and the newer commit's run does it. If the newer commit fails CI or is a dependency update, the daily run releases the change instead.
+Whatever a skipped run leaves unreleased ships with the next bump. A daily run (09:00 UTC) also bumps, but only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI on `main` is green; docs or `uv.lock` changes wait for the next regular bump. That file filter applies only to the daily run: a non-denylisted commit that changes only `uv.lock` still releases after green CI.
 
-The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** manually.
+The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** yourself. If `pypi-publish` failed, re-run all jobs. If the version is already on PyPI and only `create-git-tag` failed, use **Re-run failed jobs**: a full re-run uploads the same version again, which PyPI rejects.
 
 For a minor or major release, go to **Actions** -> **Arthur Common Version Bump**, click **Run workflow** and pick the bump type. This skips the CI check and publishes whatever is on `main`, so confirm CI on `main` is green first.
