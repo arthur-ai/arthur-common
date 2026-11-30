@@ -203,3 +203,49 @@ class HTTPRequestMethod(BaseEnum):
     PUT = "put"
     PATCH = "patch"
     DELETE = "delete"
+
+
+class SupportedCurrency(BaseEnum):
+    """Currencies costs can be shown in. Costs are stored in USD; every other currency
+    needs an exchange rate from USD, fetched or set by the deployment."""
+
+    USD = "USD"
+    AUD = "AUD"
+    BRL = "BRL"
+    CAD = "CAD"
+    CHF = "CHF"
+    CNY = "CNY"
+    CZK = "CZK"
+    DKK = "DKK"
+    EUR = "EUR"
+    GBP = "GBP"
+    HKD = "HKD"
+    HUF = "HUF"
+    IDR = "IDR"
+    ILS = "ILS"
+    INR = "INR"
+    ISK = "ISK"
+    JPY = "JPY"
+    KRW = "KRW"
+    MXN = "MXN"
+    MYR = "MYR"
+    NOK = "NOK"
+    NZD = "NZD"
+    PHP = "PHP"
+    PLN = "PLN"
+    RON = "RON"
+    SEK = "SEK"
+    SGD = "SGD"
+    THB = "THB"
+    TRY = "TRY"
+    ZAR = "ZAR"
+
+
+class RateStatus(BaseEnum):
+    """Where the exchange rate for a display currency came from, and whether it is current."""
+
+    NOT_NEEDED = "not_needed"
+    CONFIGURED = "configured"
+    CURRENT = "current"
+    STALE = "stale"
+    UNAVAILABLE = "unavailable"

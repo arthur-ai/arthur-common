@@ -35,3 +35,14 @@ class TestModelProblemTypeMembersAreLoadBearing:
 
         assert "arthur_shield" in values
         assert "agentic_trace" in values
+
+
+class TestSupportedCurrency:
+    """Costs are stored in USD, so USD is always offered and needs no rate."""
+
+    def test_usd_is_supported(self):
+        assert enums.SupportedCurrency.USD.value == "USD"
+
+    def test_every_code_is_an_iso_4217_code(self):
+        for code in enums.SupportedCurrency.values():
+            assert len(code) == 3 and code.isalpha() and code.isupper()
