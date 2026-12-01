@@ -4,7 +4,7 @@ from uuid import UUID
 from duckdb import DuckDBPyConnection
 
 from arthur_common.aggregations.aggregator import NumericAggregationFunction
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import MLTaskType
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -56,7 +56,7 @@ class BinaryClassifierCountByClassAggregationFunction(NumericAggregationFunction
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing binary classifier prediction values.",
-                model_problem_type=ModelProblemType.BINARY_CLASSIFICATION,
+                ml_task_type=MLTaskType.BINARY_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[
@@ -177,7 +177,7 @@ class BinaryClassifierCountThresholdClassAggregationFunction(
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing binary classifier prediction values.",
-                model_problem_type=ModelProblemType.BINARY_CLASSIFICATION,
+                ml_task_type=MLTaskType.BINARY_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[

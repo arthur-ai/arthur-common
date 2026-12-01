@@ -7,7 +7,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Self
 
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.dataset_kind import resolve_dataset_parameter_constraint
+from arthur_common.models.enums import DatasetKind, MLTaskType, ModelProblemType
 from arthur_common.models.schema_definitions import (
     DType,
     SchemaTypeUnion,
@@ -134,10 +135,32 @@ class MetricsParameterSchema(BaseAggregationParameterSchema):
 class BaseDatasetParameterSchema(BaseAggregationParameterSchema):
     # fields specific to dataset parameters shared across default and custom metrics
     parameter_type: Literal["dataset"] = "dataset"
+    dataset_kind: Optional[DatasetKind] = Field(
+        default=None,
+        description="Dataset kind of the parameter. If not set, any kind is allowed.",
+    )
+    ml_task_type: Optional[MLTaskType] = Field(
+        default=None,
+        description="ML task type of the parameter. Implies a tabular dataset. If not set, any task type is allowed.",
+    )
     model_problem_type: Optional[ModelProblemType] = Field(
         default=None,
-        description="Model problem type of the parameter. If not set, any model problem type is allowed.",
+        description="Deprecated: use dataset_kind and ml_task_type. Model problem type of the parameter. If not set, any model problem type is allowed.",
+        json_schema_extra={"deprecated": True},
     )
+
+    @model_validator(mode="after")
+    def resolve_dataset_constraint(self) -> Self:
+        (
+            self.model_problem_type,
+            self.dataset_kind,
+            self.ml_task_type,
+        ) = resolve_dataset_parameter_constraint(
+            self.model_problem_type,
+            self.dataset_kind,
+            self.ml_task_type,
+        )
+        return self
 
 
 class MetricsDatasetParameterSchema(MetricsParameterSchema, BaseDatasetParameterSchema):
