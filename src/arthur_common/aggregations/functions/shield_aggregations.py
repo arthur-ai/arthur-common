@@ -7,7 +7,7 @@ from arthur_common.aggregations.aggregator import (
     NumericAggregationFunction,
     SketchAggregationFunction,
 )
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import DatasetKind
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -57,7 +57,7 @@ class ShieldInferencePassFailCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -154,7 +154,7 @@ class ShieldInferenceRuleCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -284,7 +284,7 @@ class ShieldInferenceHallucinationCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -372,7 +372,7 @@ class ShieldInferenceRuleToxicityScoreAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -481,7 +481,7 @@ class ShieldInferenceRulePIIDataScoreAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -605,7 +605,7 @@ class ShieldInferenceRuleClaimCountAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -700,7 +700,7 @@ class ShieldInferenceRuleClaimPassCountAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -795,7 +795,7 @@ class ShieldInferenceRuleClaimFailCountAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -890,7 +890,7 @@ class ShieldInferenceRuleLatencyAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield
@@ -1002,7 +1002,7 @@ class ShieldInferenceTokenCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The task inference dataset sourced from Arthur Shield.",
-                model_problem_type=ModelProblemType.ARTHUR_SHIELD,
+                dataset_kind=DatasetKind.GUARDRAILS,
             ),
         ],
         # This parameter exists mostly to work with the aggregation matcher such that we don't need to have any special handling for shield

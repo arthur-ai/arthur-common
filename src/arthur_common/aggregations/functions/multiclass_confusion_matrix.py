@@ -4,7 +4,7 @@ from uuid import UUID
 from duckdb import DuckDBPyConnection
 
 from arthur_common.aggregations.aggregator import NumericAggregationFunction
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import MLTaskType
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -84,7 +84,7 @@ class MulticlassClassifierStringLabelSingleClassConfusionMatrixAggregationFuncti
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing the prediction and ground truth values.",
-                model_problem_type=ModelProblemType.MULTICLASS_CLASSIFICATION,
+                ml_task_type=MLTaskType.MULTICLASS_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[

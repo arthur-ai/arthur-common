@@ -114,6 +114,8 @@ class FunctionAnalyzer:
                 optional=optional,
                 friendly_name=annotation.friendly_name,
                 description=annotation.description,
+                dataset_kind=annotation.dataset_kind,
+                ml_task_type=annotation.ml_task_type,
                 model_problem_type=annotation.model_problem_type,
             )
         elif isinstance(annotation, MetricMultipleColumnParameterAnnotation):

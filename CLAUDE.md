@@ -95,7 +95,7 @@ The library is organized into four main modules:
 Pydantic-based data models for API contracts and internal schemas.
 
 **Key Files:**
-- [enums.py](src/arthur_common/models/enums.py) - Core enumerations (API roles, metric types, model problem types)
+- [enums.py](src/arthur_common/models/enums.py) - Core enumerations (API roles, metric types, dataset kinds, ML task types)
 - [schema_definitions.py](src/arthur_common/models/schema_definitions.py) - DType enum, ScopeSchemaTag enum
 - [metrics.py](src/arthur_common/models/metrics.py) - Base metric models (NumericMetric, SketchMetric)
 - [datasets.py](src/arthur_common/models/datasets.py) - Dataset-related enums
@@ -107,7 +107,8 @@ Pydantic-based data models for API contracts and internal schemas.
 - **RBAC Roles**: ORG_ADMIN, TASK_ADMIN, DEFAULT_RULE_ADMIN, VALIDATION_USER, ORG_AUDITOR
 - **Data Types**: INT, FLOAT, BOOL, STRING, UUID, TIMESTAMP, DATE, JSON, IMAGE
 - **Schema Tags**: LLM_CONTEXT, LLM_PROMPT, LLM_RESPONSE, PRIMARY_TIMESTAMP, CATEGORICAL, CONTINUOUS, PREDICTION, GROUND_TRUTH
-- **Problem Types**: REGRESSION, BINARY_CLASSIFICATION, MULTICLASS_CLASSIFICATION, ARTHUR_SHIELD, CUSTOM, AGENTIC_TRACE
+- **Dataset Kind + ML Task Type**: a dataset is described by `DatasetKind` (TABULAR, TRACES, GUARDRAILS: what it holds and how it is read) and, for tabular datasets only, `MLTaskType` (REGRESSION, BINARY_CLASSIFICATION, MULTICLASS_CLASSIFICATION). Aggregation dataset parameters declare `dataset_kind` / `ml_task_type`; unset means "any".
+- **Deprecated `ModelProblemType`**: the old single enum (REGRESSION, BINARY_CLASSIFICATION, MULTICLASS_CLASSIFICATION, ARTHUR_SHIELD, CUSTOM, AGENTIC_TRACE) conflated the two axes. It maps losslessly to the pair via [dataset_kind.py](src/arthur_common/models/dataset_kind.py) (CUSTOM = tabular with no task). It stays on the parameter schemas, flagged deprecated, because released engines and stored custom aggregations still use it; a validator keeps both representations in sync. Do not add new behavior keyed off it.
 - **Task Consolidation**: There is no longer a distinction between traditional and agentic tasks. The `TaskType` enum (`traditional`/`agentic`) has been removed from [enums.py](src/arthur_common/models/enums.py), and `CreateModelTaskJobSpec` in [task_job_specs.py](src/arthur_common/models/task_job_specs.py) no longer carries `task_type` — `initial_metrics` now defaults to an empty list and applies to every created task.
 - **Deprecated `is_agentic`**: The `is_agentic` field is retained on `NewTaskRequest`, `SearchTasksRequest`, and `TaskResponse` only for API backward compatibility. It is optional, defaults to `None`, does nothing (the request fields no longer mark or filter anything; genai-engine returns `True` on responses), and is flagged with `json_schema_extra={"deprecated": True}` so it surfaces as deprecated in the OpenAPI schema. Do not add new behavior keyed off it, and do not remove it without a coordinated breaking-change release.
 
@@ -128,10 +129,10 @@ Pluggable aggregation functions for computing metrics from datasets using a **pl
 - **Agentic Systems**: agentic_aggregations
 
 **Dual-Dataset Model:**
-Post-consolidation, a single application can carry both an `AGENTIC_TRACE` dataset and an `ARTHUR_SHIELD` dataset at the same time. The aggregations for an application are the **union** of both problem types' definition sets — nothing is deduped or dropped — and both sets' metrics land on the same application. Consequences when adding or renaming an aggregation:
+Post-consolidation, a single application can carry both a `TRACES` dataset and a `GUARDRAILS` dataset at the same time. The aggregations for an application are the **union** of both dataset kinds' definition sets — nothing is deduped or dropped — and both sets' metrics land on the same application. Consequences when adding or renaming an aggregation:
 
-- Metric names must not collide between the `AGENTIC_TRACE` and `ARTHUR_SHIELD` sets; a collision silently corrupts the metric series. Enforced by `tests/unit/aggregation_functions/test_dual_dataset_aggregations.py`.
-- One known, intentional overlap remains: the generic `InferenceCountAggregationFunction` (no declared problem type, so it binds to a dataset of any type) and `ShieldInferencePassFailCountAggregation` both emit `inference_count`. They never run on the same dataset because the Shield-typed aggregation claims Shield datasets, so the collision check is scoped per co-occurring problem-type pair rather than applied globally. Do not globalize that assertion.
+- Metric names must not collide between the `TRACES` and `GUARDRAILS` sets; a collision silently corrupts the metric series. Enforced by `tests/unit/aggregation_functions/test_dual_dataset_aggregations.py`.
+- One known, intentional overlap remains: the generic `InferenceCountAggregationFunction` (no declared dataset kind, so it binds to a dataset of any kind) and `ShieldInferencePassFailCountAggregation` both emit `inference_count`. They never run on the same dataset because the Shield-typed aggregation claims Shield datasets, so the collision check is scoped per co-occurring dataset-kind pair rather than applied globally. Do not globalize that assertion.
 
 **Plugin Pattern:**
 Each aggregation function implements:
@@ -224,7 +225,7 @@ schema = inferer.infer_schema(dataframe)
 - `make_agentic_test_data()` - Generate agentic trace test data
 
 **Invariant Tests:**
-- `tests/unit/aggregation_functions/test_dual_dataset_aggregations.py` - Guards the dual-dataset model: metric-name uniqueness across co-occurring problem types and union loading of both aggregation sets
+- `tests/unit/aggregation_functions/test_dual_dataset_aggregations.py` - Guards the dual-dataset model: metric-name uniqueness across co-occurring dataset kinds and union loading of both aggregation sets
 - `tests/unit/models/test_task_job_specs.py`, `test_task_request_schemas.py`, `test_task_response_schemas.py`, `test_enums.py` - Pin the task-consolidation contract: `TaskType` is gone, `is_agentic` is an optional deprecated no-op, and `initial_metrics` is accepted for any task
 
 **Coverage Requirements:**

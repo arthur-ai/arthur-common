@@ -4,7 +4,7 @@ from uuid import UUID
 from duckdb import DuckDBPyConnection
 
 from arthur_common.aggregations.aggregator import NumericAggregationFunction
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import MLTaskType
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -189,7 +189,7 @@ class BinaryClassifierIntBoolConfusionMatrixAggregationFunction(
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing the prediction and ground truth values.",
-                model_problem_type=ModelProblemType.BINARY_CLASSIFICATION,
+                ml_task_type=MLTaskType.BINARY_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[
@@ -305,7 +305,7 @@ class BinaryClassifierStringLabelConfusionMatrixAggregationFunction(
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing the prediction and ground truth values.",
-                model_problem_type=ModelProblemType.BINARY_CLASSIFICATION,
+                ml_task_type=MLTaskType.BINARY_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[
@@ -415,7 +415,7 @@ class BinaryClassifierProbabilityThresholdConfusionMatrixAggregationFunction(
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing the prediction and ground truth values.",
-                model_problem_type=ModelProblemType.BINARY_CLASSIFICATION,
+                ml_task_type=MLTaskType.BINARY_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[

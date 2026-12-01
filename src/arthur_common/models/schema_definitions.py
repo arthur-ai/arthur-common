@@ -6,7 +6,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.dataset_kind import resolve_dataset_parameter_constraint
+from arthur_common.models.enums import DatasetKind, MLTaskType, ModelProblemType
 
 STATIC_DATASET_TIMESTAMP_COL = "__arthur_calculated_at"
 
@@ -51,10 +52,32 @@ class MetricParameterAnnotation(BaseModel):
 
 
 class MetricDatasetParameterAnnotation(MetricParameterAnnotation):
+    dataset_kind: Optional[DatasetKind] = Field(
+        default=None,
+        description="Dataset kind this parameter accepts. If not set, any kind is allowed.",
+    )
+    ml_task_type: Optional[MLTaskType] = Field(
+        default=None,
+        description="ML task type this parameter accepts. Implies a tabular dataset. If not set, any task type is allowed.",
+    )
     model_problem_type: Optional[ModelProblemType] = Field(
         default=None,
-        description="Model problem type that is applicable to this parameter.",
+        description="Deprecated: use dataset_kind and ml_task_type. Model problem type that is applicable to this parameter.",
+        json_schema_extra={"deprecated": True},
     )
+
+    @model_validator(mode="after")
+    def resolve_dataset_constraint(self) -> Self:
+        (
+            self.model_problem_type,
+            self.dataset_kind,
+            self.ml_task_type,
+        ) = resolve_dataset_parameter_constraint(
+            self.model_problem_type,
+            self.dataset_kind,
+            self.ml_task_type,
+        )
+        return self
 
 
 class MetricLiteralParameterAnnotation(MetricParameterAnnotation):

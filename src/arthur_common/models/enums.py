@@ -42,12 +42,33 @@ class MetricType(BaseEnum):
 
 
 class ModelProblemType(BaseEnum):
+    """Deprecated: conflates what a dataset holds with the ML task it serves.
+    Use `DatasetKind` and `MLTaskType` instead; `arthur_common.models.dataset_kind`
+    converts between them. Kept until every caller has moved off it.
+    """
+
     REGRESSION = "regression"
     BINARY_CLASSIFICATION = "binary_classification"
     ARTHUR_SHIELD = "arthur_shield"
     CUSTOM = "custom"
     MULTICLASS_CLASSIFICATION = "multiclass_classification"
     AGENTIC_TRACE = "agentic_trace"
+
+
+class DatasetKind(BaseEnum):
+    """What a dataset holds, which decides its schema and how it is read."""
+
+    TABULAR = "tabular"
+    TRACES = "traces"
+    GUARDRAILS = "guardrails"
+
+
+class MLTaskType(BaseEnum):
+    """ML task a tabular dataset's predictions serve."""
+
+    REGRESSION = "regression"
+    BINARY_CLASSIFICATION = "binary_classification"
+    MULTICLASS_CLASSIFICATION = "multiclass_classification"
 
 
 class SnowflakeConnectorAuthenticatorMethods(BaseEnum):

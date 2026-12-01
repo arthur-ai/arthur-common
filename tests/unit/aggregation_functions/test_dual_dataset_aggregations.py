@@ -4,7 +4,6 @@ from typing import Type
 import pytest
 
 from arthur_common.aggregations.aggregator import AggregationFunction
-from arthur_common.models.enums import ModelProblemType
 from arthur_common.aggregations.functions.agentic_aggregations import (
     AgenticTraceCountAggregation,
 )
@@ -14,18 +13,19 @@ from arthur_common.aggregations.functions.inference_count import (
 from arthur_common.aggregations.functions.shield_aggregations import (
     ShieldInferencePassFailCountAggregation,
 )
+from arthur_common.models.enums import DatasetKind
 from arthur_common.models.metrics import (
     AggregationSpecSchema,
     MetricsDatasetParameterSchema,
 )
 from arthur_common.tools.aggregation_loader import AggregationLoader
 
-# Problem types that can appear on datasets of a single consolidated
-# application. Post-consolidation an application always has an AGENTIC_TRACE
-# dataset and, when Shield is in use, an ARTHUR_SHIELD dataset alongside it.
-CO_OCCURRING_PROBLEM_TYPES = [
-    ModelProblemType.AGENTIC_TRACE,
-    ModelProblemType.ARTHUR_SHIELD,
+# Dataset kinds that can appear on a single consolidated application.
+# Post-consolidation an application always has a TRACES dataset and, when
+# Shield is in use, a GUARDRAILS dataset alongside it.
+CO_OCCURRING_KINDS = [
+    DatasetKind.TRACES,
+    DatasetKind.GUARDRAILS,
 ]
 
 
@@ -34,14 +34,14 @@ def loaded_specs() -> list[tuple[AggregationSpecSchema, Type[AggregationFunction
     return AggregationLoader.load_aggregations()
 
 
-def _dataset_problem_types(
+def _dataset_kinds(
     spec: AggregationSpecSchema,
-) -> set[ModelProblemType | None]:
-    """The dataset problem types an aggregation binds to. `None` means the
-    aggregation is generic and can bind to a dataset of any problem type.
+) -> set[DatasetKind | None]:
+    """The dataset kinds an aggregation binds to. `None` means the
+    aggregation is generic and can bind to a dataset of any kind.
     """
     return {
-        param.model_problem_type
+        param.dataset_kind
         for param in spec.aggregate_args
         if isinstance(param, MetricsDatasetParameterSchema)
     }
@@ -51,57 +51,53 @@ def _metric_names(spec: AggregationSpecSchema) -> list[str]:
     return [reported.metric_name for reported in spec.reported_aggregations]
 
 
-def _specs_for_problem_type(
+def _specs_for_kind(
     loaded_specs: list[tuple[AggregationSpecSchema, Type[AggregationFunction]]],
-    problem_type: ModelProblemType,
+    kind: DatasetKind,
 ) -> list[AggregationSpecSchema]:
-    return [
-        spec
-        for spec, _ in loaded_specs
-        if _dataset_problem_types(spec) == {problem_type}
-    ]
+    return [spec for spec, _ in loaded_specs if _dataset_kinds(spec) == {kind}]
 
 
-class TestMetricNameCollisionsAcrossCoOccurringProblemTypes:
+class TestMetricNameCollisionsAcrossCoOccurringKinds:
     """The two-datasets-one-application design depends on the Shield and Agentic
     aggregation sets not emitting the same metric name. Both sets' metrics land
     on the same application, so a name collision would make one set's values
     silently overwrite or interleave with the other's.
 
-    The assertion is scoped PER CO-OCCURRING PROBLEM-TYPE COMBINATION rather
+    The assertion is scoped PER CO-OCCURRING DATASET-KIND COMBINATION rather
     than globally on purpose -- see
     TestGenericAggregationsAreExcludedFromTheCollisionCheck below for why a
     global uniqueness assertion fails on day one.
     """
 
     @pytest.mark.parametrize(
-        "problem_type_a,problem_type_b",
-        list(itertools.combinations(CO_OCCURRING_PROBLEM_TYPES, 2)),
+        "kind_a,kind_b",
+        list(itertools.combinations(CO_OCCURRING_KINDS, 2)),
     )
     def test_no_metric_name_collision_between_co_occurring_sets(
         self,
         loaded_specs,
-        problem_type_a: ModelProblemType,
-        problem_type_b: ModelProblemType,
+        kind_a: DatasetKind,
+        kind_b: DatasetKind,
     ):
         names_a = {
             name
-            for spec in _specs_for_problem_type(loaded_specs, problem_type_a)
+            for spec in _specs_for_kind(loaded_specs, kind_a)
             for name in _metric_names(spec)
         }
         names_b = {
             name
-            for spec in _specs_for_problem_type(loaded_specs, problem_type_b)
+            for spec in _specs_for_kind(loaded_specs, kind_b)
             for name in _metric_names(spec)
         }
 
-        assert names_a, f"no aggregations found for {problem_type_a}"
-        assert names_b, f"no aggregations found for {problem_type_b}"
+        assert names_a, f"no aggregations found for {kind_a}"
+        assert names_b, f"no aggregations found for {kind_b}"
 
         collisions = names_a & names_b
         assert not collisions, (
-            f"metric names emitted by both {problem_type_a} and {problem_type_b} "
-            f"aggregations: {sorted(collisions)}. These problem types co-occur on a "
+            f"metric names emitted by both {kind_a} and {kind_b} "
+            f"aggregations: {sorted(collisions)}. These kinds co-occur on a "
             f"single application, so colliding names corrupt the metric series. "
             f"Rename the new aggregation's metric."
         )
@@ -117,9 +113,9 @@ class TestMetricNameCollisionsAcrossCoOccurringProblemTypes:
 
 
 class TestGenericAggregationsAreExcludedFromTheCollisionCheck:
-    """Documents why the collision check above is scoped by problem type instead
+    """Documents why the collision check above is scoped by dataset kind instead
     of applied globally: the generic `InferenceCountAggregationFunction` binds to
-    a dataset of any problem type and emits `inference_count`, the same name
+    a dataset of any kind and emits `inference_count`, the same name
     Shield's `ShieldInferencePassFailCountAggregation` emits. That overlap
     predates the consolidation and is intentional -- the two never run on the
     same dataset because the Shield-typed aggregation claims Shield datasets.
@@ -136,49 +132,49 @@ class TestGenericAggregationsAreExcludedFromTheCollisionCheck:
             == "inference_count"
         )
 
-    def test_generic_aggregations_declare_no_problem_type(self, loaded_specs):
+    def test_generic_aggregations_declare_no_dataset_kind(self, loaded_specs):
         generic_spec = next(
             spec
             for spec, cls in loaded_specs
             if cls.id() == InferenceCountAggregationFunction.id()
         )
 
-        assert _dataset_problem_types(generic_spec) == {None}
+        assert _dataset_kinds(generic_spec) == {None}
 
 
 class TestAggregationLoadingForDualDatasetModel:
-    """A model carrying both an AGENTIC_TRACE and an ARTHUR_SHIELD dataset must
+    """A model carrying both a TRACES and a GUARDRAILS dataset must
     resolve to the UNION of both aggregation definition sets -- no dedup across
     the sets, no set dropped, no exception from the loader.
     """
 
     def test_both_definition_sets_are_loaded(self, loaded_specs):
-        agentic = _specs_for_problem_type(
+        agentic = _specs_for_kind(
             loaded_specs,
-            ModelProblemType.AGENTIC_TRACE,
+            DatasetKind.TRACES,
         )
-        shield = _specs_for_problem_type(loaded_specs, ModelProblemType.ARTHUR_SHIELD)
+        shield = _specs_for_kind(loaded_specs, DatasetKind.GUARDRAILS)
 
-        assert agentic, "no AGENTIC_TRACE aggregations loaded"
-        assert shield, "no ARTHUR_SHIELD aggregations loaded"
+        assert agentic, "no TRACES aggregations loaded"
+        assert shield, "no GUARDRAILS aggregations loaded"
 
     def test_union_is_the_sum_of_both_sets(self, loaded_specs):
         agentic_ids = {
             spec.id
-            for spec in _specs_for_problem_type(
+            for spec in _specs_for_kind(
                 loaded_specs,
-                ModelProblemType.AGENTIC_TRACE,
+                DatasetKind.TRACES,
             )
         }
         shield_ids = {
             spec.id
-            for spec in _specs_for_problem_type(
+            for spec in _specs_for_kind(
                 loaded_specs,
-                ModelProblemType.ARTHUR_SHIELD,
+                DatasetKind.GUARDRAILS,
             )
         }
 
-        # Disjoint by id: an aggregation belongs to one problem type, so nothing
+        # Disjoint by id: an aggregation belongs to one dataset kind, so nothing
         # is deduped away when the two sets are combined.
         assert not agentic_ids & shield_ids
 
@@ -189,8 +185,8 @@ class TestAggregationLoadingForDualDatasetModel:
         loaded_ids = {spec.id for spec, _ in loaded_specs}
         union = {
             spec.id
-            for problem_type in CO_OCCURRING_PROBLEM_TYPES
-            for spec in _specs_for_problem_type(loaded_specs, problem_type)
+            for kind in CO_OCCURRING_KINDS
+            for spec in _specs_for_kind(loaded_specs, kind)
         }
 
         assert union <= loaded_ids
@@ -207,8 +203,8 @@ class TestAggregationLoadingForDualDatasetModel:
         metrics to the same place.
         """
         names: list[str] = []
-        for problem_type in CO_OCCURRING_PROBLEM_TYPES:
-            for spec in _specs_for_problem_type(loaded_specs, problem_type):
+        for kind in CO_OCCURRING_KINDS:
+            for spec in _specs_for_kind(loaded_specs, kind):
                 names.extend(_metric_names(spec))
 
         duplicates = {name for name in names if names.count(name) > 1}

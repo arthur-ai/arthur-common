@@ -6,7 +6,7 @@ from duckdb import DuckDBPyConnection
 from arthur_common.aggregations.functions.inference_count_by_class import (
     BinaryClassifierCountByClassAggregationFunction,
 )
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import MLTaskType
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -68,7 +68,7 @@ class MulticlassClassifierCountByClassAggregationFunction(
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The dataset containing multiclass classifier prediction values.",
-                model_problem_type=ModelProblemType.MULTICLASS_CLASSIFICATION,
+                ml_task_type=MLTaskType.MULTICLASS_CLASSIFICATION,
             ),
         ],
         timestamp_col: Annotated[

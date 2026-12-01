@@ -13,7 +13,7 @@ from arthur_common.aggregations.functions.ingest_bytes import (
     INGEST_SOURCE_DIMENSION,
     INGEST_SOURCE_GENAI_TRACES,
 )
-from arthur_common.models.enums import ModelProblemType
+from arthur_common.models.enums import DatasetKind
 from arthur_common.models.metrics import (
     BaseReportedAggregation,
     DatasetReference,
@@ -59,7 +59,7 @@ class AgenticTraceCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing trace-level metrics.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -127,7 +127,7 @@ class AgenticIngestBytesAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing trace-level metrics.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -187,7 +187,7 @@ class AgenticAnnotationCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing trace-level metrics with annotations.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -266,7 +266,7 @@ class AgenticTraceLatencyAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing trace-level metrics.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -340,7 +340,7 @@ class AgenticTokenCostSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing token cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -442,7 +442,7 @@ class AgenticTokenCostDistributionAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing token cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -562,7 +562,7 @@ class AgenticTokenCountSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing token count information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -664,7 +664,7 @@ class AgenticTokenCountDistributionAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing token count information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -774,7 +774,7 @@ class AgenticAnnotationCostSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing annotations with cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -845,7 +845,7 @@ class AgenticAnnotationCostDistributionAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing annotations with cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -917,7 +917,7 @@ class AgenticSpanCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -994,7 +994,7 @@ class AgenticSpanTokenCostSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -1099,7 +1099,7 @@ class AgenticSpanTokenCostDistributionAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -1222,7 +1222,7 @@ class AgenticSpanTokenCountSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token count information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -1327,7 +1327,7 @@ class AgenticSpanTokenCountDistributionAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token count information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -1440,7 +1440,7 @@ class AgenticSpanLatencyAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -1508,7 +1508,7 @@ class AgenticToolSpanCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -1577,7 +1577,7 @@ class AgenticToolSpanLatencyAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -1647,7 +1647,7 @@ class AgenticAgentSpanCountAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -1715,7 +1715,7 @@ class AgenticLLMSpanLatencyAggregation(SketchAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[SketchMetric]:
@@ -1794,7 +1794,7 @@ class AgenticLLMSpanTokenCostSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token cost information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
@@ -1901,7 +1901,7 @@ class AgenticLLMSpanTokenCountSumAggregation(NumericAggregationFunction):
             MetricDatasetParameterAnnotation(
                 friendly_name="Dataset",
                 description="The agentic trace metadata dataset containing spans with token count information.",
-                model_problem_type=ModelProblemType.AGENTIC_TRACE,
+                dataset_kind=DatasetKind.TRACES,
             ),
         ],
     ) -> list[NumericMetric]:
