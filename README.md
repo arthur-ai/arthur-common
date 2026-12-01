@@ -37,8 +37,18 @@ uv run pytest
 ```
 
 ## Release process
-1. Merge changes into `main` branch
-2. Go to **Actions** -> **Arthur Common Version Bump**
-3. Click **Run workflow**. The workflow will create a new commit with the version bump, push it back to the same branch it is triggered on (default `main`), and start the release process
-4. Watch in [GitHub Actions](https://github.com/arthur-ai/arthur-common/actions) for Arthur Common Release to run
-5. Update package version in your project (arthur-engine)
+Releases are automatic. Merging into `main` publishes a new patch version once CI passes:
+1. **Arthur Common CI** runs on the merge commit.
+2. When it passes, **Arthur Common Version Bump** bumps the patch version and pushes a "Bump version" commit to `main`.
+3. That commit starts **Arthur Common Release**, which publishes to PyPI and tags the release.
+4. Update the package version in the projects that use it (arthur-engine, arthur-scope).
+
+A green CI run doesn't bump in two cases:
+- Dependency updates: Renovate merges and commits whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`.
+- `main` moved on: another commit landed after the one CI validated, so the bump is left to the newer commit's CI run.
+
+Whatever a skipped run leaves unreleased ships with the next bump. A daily run (09:00 UTC) also bumps, but only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI on `main` is green; docs or `uv.lock` changes wait for the next regular bump. That file filter applies only to the daily run: a non-denylisted commit that changes only `uv.lock` still releases after green CI.
+
+The daily run doesn't retry a failed release: it measures from the "Bump version" commit, not the release tag, and only warns that the tag is missing. Re-run **Arthur Common Release** yourself; it skips files PyPI already holds, so a re-run also completes a partial upload or a missing tag.
+
+For a minor or major release, go to **Actions** -> **Arthur Common Version Bump**, click **Run workflow** and pick the bump type. This skips the CI check and publishes whatever is on `main`, so confirm CI on `main` is green first.

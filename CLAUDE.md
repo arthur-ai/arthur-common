@@ -65,13 +65,22 @@ pre-commit run --all-files    # Run all pre-commit hooks manually
 
 ### Release Process
 
-1. Merge changes to `main` branch
-2. Trigger GitHub Actions: **Arthur Common Version Bump**
-3. Select bump type (patch/minor/major)
-4. Workflow automatically:
-   - Bumps version in pyproject.toml
-   - Creates git tag
-   - Pushes to PyPI
+Releases are automatic: merging to `main` publishes a patch version.
+
+1. **Arthur Common CI** runs on the merge commit.
+2. When it passes, **Arthur Common Version Bump** runs `bump2version patch` and pushes a "Bump version" commit to `main`.
+3. The "Bump version" commit starts **Arthur Common Release**, which publishes to PyPI and creates the tag.
+
+The green CI run does not bump in two cases:
+
+- **Dependency updates.** Renovate merges, and any commit whose message starts with `Update dependency`, `Update python minor and patch`, `Lock file maintenance`, `chore(deps)` or `fix(deps)`, are on a denylist in the workflow's `if:`.
+- **`main` moved on.** If another commit landed after the one CI validated, that run skips and leaves the bump to the newer commit's CI run.
+
+Whatever a skipped run leaves unreleased ships with the next bump. A daily scheduled run (09:00 UTC) also bumps, but only if `pyproject.toml` or `src/` changed since the last "Bump version" commit and CI is green on the tip of `main`; changes outside those paths, such as docs or `uv.lock`, wait for the next regular bump. That file filter applies only to the daily run: a non-denylisted commit that changes only `uv.lock` still releases after green CI.
+
+The daily run measures from the newest "Bump version" commit, not from the newest release tag, so it never retries a failed release; it only warns that the bump commit has no tag. Re-run **Arthur Common Release** yourself; the publish step uses `skip-existing`, so a re-run completes a partial upload or a missing tag without failing on files PyPI already holds.
+
+Minor and major bumps are never automatic: run **Arthur Common Version Bump** manually (`workflow_dispatch`) with the bump type. Manual dispatch does not check CI: it bumps the tip of `main` as-is, and that bump publishes. Confirm CI on `main` is green before dispatching.
 
 ### CODEOWNERS
 
@@ -250,10 +259,10 @@ pre-commit run --all-files
 **GitHub Actions Workflows:**
 - [arthur-common-workflow.yml](.github/workflows/arthur-common-workflow.yml) - Linting and unit tests on push/PR
 - [arthur-common-release.yml](.github/workflows/arthur-common-release.yml) - PyPI build and publish
-- [arthur-common-version-bump.yml](.github/workflows/arthur-common-version-bump.yml) - Manual version bump (patch/minor/major)
+- [arthur-common-version-bump.yml](.github/workflows/arthur-common-version-bump.yml) - Patch bump after green CI on `main`, a daily run for unreleased dependency updates, or a manual minor/major bump
 
 **Workflow Trigger:**
-- Commits to `main` trigger CI/CD
+- Commits to `main` trigger CI; a green CI run on `main` triggers the version bump, except in the cases listed under Release Process
 - "Bump version" commits trigger PyPI release
 
 ## Important Patterns
