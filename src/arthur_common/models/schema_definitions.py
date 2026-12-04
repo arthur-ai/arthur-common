@@ -511,6 +511,7 @@ def AGENTIC_TRACE_SCHEMA() -> DatasetSchema:
                             "continuous_eval_name": create_dataset_scalar_type(
                                 DType.STRING,
                             ),
+                            "eval_type": create_dataset_scalar_type(DType.STRING),
                             "eval_name": create_dataset_scalar_type(DType.STRING),
                             "eval_version": create_dataset_scalar_type(DType.INT),
                             "annotation_score": create_dataset_scalar_type(DType.INT),
