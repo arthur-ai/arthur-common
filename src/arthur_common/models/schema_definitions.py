@@ -7,7 +7,12 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from arthur_common.models.dataset_kind import resolve_dataset_parameter_constraint
-from arthur_common.models.enums import DatasetKind, MLTaskType, ModelProblemType
+from arthur_common.models.enums import (
+    DatasetKind,
+    MLTaskType,
+    ModelProblemType,
+    TraceLevel,
+)
 
 STATIC_DATASET_TIMESTAMP_COL = "__arthur_calculated_at"
 
@@ -618,6 +623,109 @@ def AGENTIC_TRACE_SCHEMA() -> DatasetSchema:
             ),
         ],
     )
+
+
+_AGENTIC_TOKEN_COLUMNS: list[tuple[str, DatasetSchemaTypeUnion | DType]] = [
+    ("prompt_token_count", DType.INT),
+    ("completion_token_count", DType.INT),
+    ("total_token_count", DType.INT),
+    ("prompt_token_cost", DType.FLOAT),
+    ("completion_token_cost", DType.FLOAT),
+    ("total_token_cost", DType.FLOAT),
+    ("unpriced_span_count", DType.INT),
+]
+
+
+def _agentic_level_schema(
+    columns: list[tuple[str, DatasetSchemaTypeUnion | DType]],
+) -> DatasetSchema:
+    return DatasetSchema(
+        alias_mask={},
+        columns=[
+            DatasetColumn(
+                id=uuid4(),
+                source_name=name,
+                definition=(
+                    create_dataset_scalar_type(definition)
+                    if isinstance(definition, DType)
+                    else definition
+                ),
+            )
+            for name, definition in _AGENTIC_TOKEN_COLUMNS + columns
+        ],
+    )
+
+
+def _string_list() -> DatasetListType:
+    return create_dataset_list_type(create_dataset_scalar_type(DType.STRING))
+
+
+def AGENTIC_SPAN_SCHEMA() -> DatasetSchema:
+    return _agentic_level_schema(
+        [
+            ("id", DType.UUID),
+            ("trace_id", DType.STRING),
+            ("span_id", DType.STRING),
+            ("parent_span_id", DType.STRING),
+            ("span_kind", DType.STRING),
+            ("span_name", DType.STRING),
+            ("start_time", DType.TIMESTAMP),
+            ("end_time", DType.TIMESTAMP),
+            ("duration_ms", DType.FLOAT),
+            ("task_id", DType.UUID),
+            ("user_id", DType.STRING),
+            ("session_id", DType.STRING),
+            ("status_code", DType.STRING),
+            ("created_at", DType.TIMESTAMP),
+            ("updated_at", DType.TIMESTAMP),
+            ("input_content", DType.STRING),
+            ("output_content", DType.STRING),
+        ],
+    )
+
+
+def AGENTIC_SESSION_SCHEMA() -> DatasetSchema:
+    return _agentic_level_schema(
+        [
+            ("session_id", DType.STRING),
+            ("task_id", DType.UUID),
+            ("user_id", DType.STRING),
+            ("trace_ids", _string_list()),
+            ("trace_count", DType.INT),
+            ("span_count", DType.INT),
+            ("earliest_start_time", DType.TIMESTAMP),
+            ("latest_end_time", DType.TIMESTAMP),
+            ("duration_ms", DType.FLOAT),
+        ],
+    )
+
+
+def AGENTIC_USER_SCHEMA() -> DatasetSchema:
+    return _agentic_level_schema(
+        [
+            ("user_id", DType.STRING),
+            ("task_id", DType.UUID),
+            ("session_ids", _string_list()),
+            ("session_count", DType.INT),
+            ("trace_ids", _string_list()),
+            ("trace_count", DType.INT),
+            ("span_count", DType.INT),
+            ("earliest_start_time", DType.TIMESTAMP),
+            ("latest_end_time", DType.TIMESTAMP),
+        ],
+    )
+
+
+def agentic_schema_for_level(level: TraceLevel) -> DatasetSchema:
+    match level:
+        case TraceLevel.TRACE:
+            return AGENTIC_TRACE_SCHEMA()
+        case TraceLevel.SPAN:
+            return AGENTIC_SPAN_SCHEMA()
+        case TraceLevel.SESSION:
+            return AGENTIC_SESSION_SCHEMA()
+        case TraceLevel.USER:
+            return AGENTIC_USER_SCHEMA()
 
 
 def SHIELD_SCHEMA() -> DatasetSchema:

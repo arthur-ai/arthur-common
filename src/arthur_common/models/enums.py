@@ -63,6 +63,15 @@ class DatasetKind(BaseEnum):
     GUARDRAILS = "guardrails"
 
 
+class TraceLevel(BaseEnum):
+    """Which rows a read of a traces dataset returns: traces, or the spans, sessions or users behind them."""
+
+    TRACE = "trace"
+    SPAN = "span"
+    SESSION = "session"
+    USER = "user"
+
+
 class MLTaskType(BaseEnum):
     """ML task a tabular dataset's predictions serve."""
 
