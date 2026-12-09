@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -101,6 +102,16 @@ def test_converts_gen_ai_attributes_to_openinference():
             "gen_ai.system": "openai",
             "gen_ai.usage.input_tokens": "100",
             "gen_ai.usage.output_tokens": "20",
+            "gen_ai.input.messages": json.dumps(
+                [
+                    {"role": "user", "parts": [{"type": "text", "content": "Where is order 1042?"}]},
+                    {"role": "assistant", "parts": [{"type": "tool_call", "name": "get_order_status"}]},
+                    {"role": "user", "parts": [{"type": "tool_call_response", "response": {}}]},
+                ],
+            ),
+            "gen_ai.output.messages": json.dumps(
+                [{"role": "assistant", "parts": [{"type": "text", "content": "It shipped."}]}],
+            ),
         },
     )
 
@@ -108,6 +119,8 @@ def test_converts_gen_ai_attributes_to_openinference():
     [built] = row["spans"]
 
     assert built["span_kind"] == "LLM"
+    assert built["input_content"] == "Where is order 1042?"
+    assert built["output_content"] == "It shipped."
     assert built["prompt_token_count"] == 100
     assert built["completion_token_count"] == 20
     assert built["total_token_count"] == 120

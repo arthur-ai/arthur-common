@@ -247,6 +247,12 @@ class OtelConversionService:
             "input",
             converted_keys,
         ) or self._get_and_mark(span_attributes, "gen_ai.prompt", converted_keys)
+        if not input_val and SpanAttributes.INPUT_VALUE not in span_attributes:
+            user_texts = self._message_texts(
+                span_attributes.get(GEN_AI_INPUT_MESSAGES),
+                "user",
+            )
+            input_val = user_texts[-1] if user_texts else None
 
         if not input_val:
             return {}, converted_keys
@@ -268,6 +274,10 @@ class OtelConversionService:
             "output",
             converted_keys,
         ) or self._get_and_mark(span_attributes, "gen_ai.completion", converted_keys)
+        if not output_val and SpanAttributes.OUTPUT_VALUE not in span_attributes:
+            output_val = "\n".join(
+                self._message_texts(span_attributes.get(GEN_AI_OUTPUT_MESSAGES)),
+            )
 
         if not output_val:
             return {}, converted_keys
@@ -276,6 +286,28 @@ class OtelConversionService:
             SpanAttributes.OUTPUT_VALUE: str(output_val),
             SpanAttributes.OUTPUT_MIME_TYPE: self._get_mime_type(output_val),
         }, converted_keys
+
+    def _message_texts(self, messages: Any, role: str | None = None) -> list[str]:
+        """The text of each message with text, optionally only those with this role."""
+        if isinstance(messages, str):
+            try:
+                messages = json.loads(messages)
+            except json.JSONDecodeError:
+                return []
+        texts = []
+        for message in messages if isinstance(messages, list) else []:
+            if not isinstance(message, dict) or (role and message.get("role") != role):
+                continue
+            text = "\n".join(
+                part["content"]
+                for part in message.get("parts") or []
+                if isinstance(part, dict)
+                and part.get("type") == "text"
+                and isinstance(part.get("content"), str)
+            )
+            if text:
+                texts.append(text)
+        return texts
 
     def _map_input_messages(
         self,
