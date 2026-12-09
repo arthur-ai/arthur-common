@@ -11,7 +11,7 @@ from arthur_common.models.enums import (
     DatasetKind,
     MLTaskType,
     ModelProblemType,
-    TraceLevel,
+    TraceViewLevel,
 )
 
 STATIC_DATASET_TIMESTAMP_COL = "__arthur_calculated_at"
@@ -716,15 +716,15 @@ def AGENTIC_USER_SCHEMA() -> DatasetSchema:
     )
 
 
-def agentic_schema_for_level(level: TraceLevel) -> DatasetSchema:
+def agentic_schema_for_level(level: TraceViewLevel) -> DatasetSchema:
     match level:
-        case TraceLevel.TRACE:
+        case TraceViewLevel.TRACE:
             return AGENTIC_TRACE_SCHEMA()
-        case TraceLevel.SPAN:
+        case TraceViewLevel.SPAN:
             return AGENTIC_SPAN_SCHEMA()
-        case TraceLevel.SESSION:
+        case TraceViewLevel.SESSION:
             return AGENTIC_SESSION_SCHEMA()
-        case TraceLevel.USER:
+        case TraceViewLevel.USER:
             return AGENTIC_USER_SCHEMA()
 
 

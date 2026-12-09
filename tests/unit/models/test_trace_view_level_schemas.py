@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from arthur_common.models.enums import TraceLevel
+from arthur_common.models.enums import TraceViewLevel
 from arthur_common.models.schema_definitions import (
     AGENTIC_SESSION_SCHEMA,
     AGENTIC_SPAN_SCHEMA,
@@ -82,8 +82,8 @@ TOKENS = {
 
 TASK_ID = "6f1a4a8e-6c4e-4a4e-9a3b-2a3f0c7f1d11"
 
-ENGINE_ROWS: dict[TraceLevel, dict[str, Any]] = {
-    TraceLevel.SPAN: {
+ENGINE_ROWS: dict[TraceViewLevel, dict[str, Any]] = {
+    TraceViewLevel.SPAN: {
         **TOKENS,
         "id": "0d6c2a35-2f5a-4e4b-8a51-0b1fd2b2d6f0",
         "trace_id": "b09c8f0ff84afd7e0",
@@ -103,7 +103,7 @@ ENGINE_ROWS: dict[TraceLevel, dict[str, Any]] = {
         "input_content": "hello",
         "output_content": "hi",
     },
-    TraceLevel.SESSION: {
+    TraceViewLevel.SESSION: {
         **TOKENS,
         "session_id": "sess-01",
         "task_id": TASK_ID,
@@ -115,7 +115,7 @@ ENGINE_ROWS: dict[TraceLevel, dict[str, Any]] = {
         "latest_end_time": "2026-12-06T21:46:24.000000",
         "duration_ms": 6895000.0,
     },
-    TraceLevel.USER: {
+    TraceViewLevel.USER: {
         **TOKENS,
         "user_id": "user-a",
         "task_id": TASK_ID,
@@ -162,24 +162,24 @@ def test_level_schema_id_lists_hold_strings() -> None:
 
 def test_agentic_schema_for_level_covers_every_level() -> None:
     expected = {
-        TraceLevel.TRACE: _column_names(AGENTIC_TRACE_SCHEMA()),
-        TraceLevel.SPAN: SPAN_COLUMNS,
-        TraceLevel.SESSION: SESSION_COLUMNS,
-        TraceLevel.USER: USER_COLUMNS,
+        TraceViewLevel.TRACE: _column_names(AGENTIC_TRACE_SCHEMA()),
+        TraceViewLevel.SPAN: SPAN_COLUMNS,
+        TraceViewLevel.SESSION: SESSION_COLUMNS,
+        TraceViewLevel.USER: USER_COLUMNS,
     }
-    for level in TraceLevel:
+    for level in TraceViewLevel:
         assert _column_names(agentic_schema_for_level(level)) == expected[level]
 
 
-def test_trace_level_values() -> None:
-    assert TraceLevel.values() == ["trace", "span", "session", "user"]
+def test_trace_view_level_values() -> None:
+    assert TraceViewLevel.values() == ["trace", "span", "session", "user"]
 
 
 @pytest.mark.parametrize(
     "level",
-    [TraceLevel.SPAN, TraceLevel.SESSION, TraceLevel.USER],
+    [TraceViewLevel.SPAN, TraceViewLevel.SESSION, TraceViewLevel.USER],
 )
-def test_level_schemas_load_engine_rows_into_duckdb(level: TraceLevel) -> None:
+def test_level_schemas_load_engine_rows_into_duckdb(level: TraceViewLevel) -> None:
     schema = agentic_schema_for_level(level)
     row = ENGINE_ROWS[level]
 
@@ -197,7 +197,7 @@ def test_level_schemas_load_engine_rows_into_duckdb(level: TraceLevel) -> None:
     for list_column in ("trace_ids", "session_ids"):
         if list_column in row:
             assert list(loaded[0][list_column]) == row[list_column]
-    if level == TraceLevel.SPAN:
+    if level == TraceViewLevel.SPAN:
         assert loaded[0]["span_name"] == "claude/claude-opus-5-5"
         assert loaded[0]["duration_ms"] == 7900.0
     else:
