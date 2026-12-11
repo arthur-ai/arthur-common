@@ -157,6 +157,60 @@ def test_reads_span_kinds_from_the_gen_ai_operation():
     assert row["completion_token_count"] == 62
 
 
+def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_output():
+    # As ADK records a request: the first model call only asks for a tool
+    agent = {"gen_ai.agent.name": "order_helper"}
+    question = [{"role": "user", "parts": [{"type": "text", "content": "When will order 1043 ship?"}]}]
+    tool_call = {
+        "type": "tool_call",
+        "id": "get_order_status_0",
+        "name": "get_order_status",
+        "arguments": {"order_id": "1043"},
+    }
+    spans = [
+        make_span("agent", {**agent, "gen_ai.operation.name": "invoke_agent"}, duration_seconds=3),
+        make_span(
+            "first",
+            {
+                **agent,
+                "gen_ai.operation.name": "generate_content",
+                "gen_ai.input.messages": json.dumps(question),
+                "gen_ai.output.messages": json.dumps([{"role": "assistant", "parts": [tool_call]}]),
+            },
+            parent_span_id="agent",
+        ),
+        make_span(
+            "tool",
+            {**agent, "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "get_order_status"},
+            parent_span_id="agent",
+            offset_seconds=1,
+        ),
+        make_span(
+            "last",
+            {
+                **agent,
+                "gen_ai.operation.name": "generate_content",
+                "gen_ai.input.messages": json.dumps(question),
+                "gen_ai.output.messages": json.dumps(
+                    [{"role": "assistant", "parts": [{"type": "text", "content": "It hasn't shipped yet."}]}],
+                ),
+            },
+            parent_span_id="agent",
+            offset_seconds=2,
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+    built = {span["span_id"]: span for span in row["spans"]}
+
+    assert json.loads(built["first"]["output_content"]) == [tool_call]
+    assert built["agent"]["input_content"] == "When will order 1043 ship?"
+    assert built["agent"]["output_content"] == "It hasn't shipped yet."
+    assert built["agent"]["raw_data"]["attributes"]["input"]["value"] == "When will order 1043 ship?"
+    assert built["tool"]["input_content"] is None
+    assert built["tool"]["output_content"] is None
+
+
 def test_keeps_openinference_span_kind_over_gen_ai_attributes():
     span = make_span(
         "agent",

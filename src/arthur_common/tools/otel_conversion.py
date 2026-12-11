@@ -275,9 +275,10 @@ class OtelConversionService:
             converted_keys,
         ) or self._get_and_mark(span_attributes, "gen_ai.completion", converted_keys)
         if not output_val and SpanAttributes.OUTPUT_VALUE not in span_attributes:
+            output_messages = span_attributes.get(GEN_AI_OUTPUT_MESSAGES)
             output_val = "\n".join(
-                self._message_texts(span_attributes.get(GEN_AI_OUTPUT_MESSAGES)),
-            )
+                self._message_texts(output_messages),
+            ) or self._message_tool_calls(output_messages)
 
         if not output_val:
             return {}, converted_keys
@@ -289,13 +290,8 @@ class OtelConversionService:
 
     def _message_texts(self, messages: Any, role: str | None = None) -> list[str]:
         """The text of each message with text, optionally only those with this role."""
-        if isinstance(messages, str):
-            try:
-                messages = json.loads(messages)
-            except json.JSONDecodeError:
-                return []
         texts = []
-        for message in messages if isinstance(messages, list) else []:
+        for message in self._load_messages(messages):
             if not isinstance(message, dict) or (role and message.get("role") != role):
                 continue
             text = "\n".join(
@@ -308,6 +304,26 @@ class OtelConversionService:
             if text:
                 texts.append(text)
         return texts
+
+    def _message_tool_calls(self, messages: Any) -> str | None:
+        """The messages' tool calls as JSON, or None when there are none."""
+        tool_calls = [
+            part
+            for message in self._load_messages(messages)
+            if isinstance(message, dict)
+            for part in message.get("parts") or []
+            if isinstance(part, dict) and part.get("type") == "tool_call"
+        ]
+        return json.dumps(tool_calls) if tool_calls else None
+
+    @staticmethod
+    def _load_messages(messages: Any) -> list[Any]:
+        if isinstance(messages, str):
+            try:
+                messages = json.loads(messages)
+            except json.JSONDecodeError:
+                return []
+        return messages if isinstance(messages, list) else []
 
     def _map_input_messages(
         self,

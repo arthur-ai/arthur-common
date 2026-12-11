@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any, Optional, TypedDict
 
-from openinference.semconv.trace import SpanAttributes
+from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 
 from arthur_common.models.response_schemas import SpanWithMetricsResponse
 from arthur_common.tools.otel_conversion import OtelConversionService
@@ -60,8 +60,13 @@ class TraceBuilder:
         task_id: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         """Returns one row per trace, ordered by trace start time."""
+        converted = [
+            ProviderSpan(**{**span, "attributes": self._to_openinference(span)})
+            for span in spans
+        ]
+        self._fill_agent_content(converted)
         spans_by_trace: dict[str, list[SpanWithMetricsResponse]] = defaultdict(list)
-        for span in spans:
+        for span in converted:
             built = self._build_span(span, task_id)
             spans_by_trace[built.trace_id].append(built)
 
@@ -76,14 +81,7 @@ class TraceBuilder:
         span: ProviderSpan,
         task_id: Optional[str],
     ) -> SpanWithMetricsResponse:
-        attributes = dict(span["attributes"])
-        if SpanAttributes.OPENINFERENCE_SPAN_KIND not in attributes and any(
-            key.startswith(GEN_AI_ATTRIBUTE_PREFIX) for key in attributes
-        ):
-            attributes = self.otel_converter.convert_otel_span_to_openinference(
-                {"attributes": attributes},
-            )["attributes"]
-
+        attributes = span["attributes"]
         raw_data = self.normalizer.normalize_span_to_nested_dict(
             {
                 "trace_id": span["trace_id"],
@@ -136,6 +134,67 @@ class TraceBuilder:
             ),
             **token_data.model_dump(),
         )
+
+    def _to_openinference(self, span: ProviderSpan) -> dict[str, Any]:
+        attributes = dict(span["attributes"])
+        if SpanAttributes.OPENINFERENCE_SPAN_KIND not in attributes and any(
+            key.startswith(GEN_AI_ATTRIBUTE_PREFIX) for key in attributes
+        ):
+            attributes = self.otel_converter.convert_otel_span_to_openinference(
+                {"attributes": attributes},
+            )["attributes"]
+        return attributes
+
+    def _fill_agent_content(self, spans: list[ProviderSpan]) -> None:
+        """Gives an agent span without input or output its first model call's input
+        and its last model call's output."""
+        children: dict[tuple[str, Optional[str]], list[ProviderSpan]] = defaultdict(
+            list,
+        )
+        for span in spans:
+            children[(span["trace_id"], span["parent_span_id"])].append(span)
+
+        for span in spans:
+            attributes = span["attributes"]
+            if (
+                attributes.get(SpanAttributes.OPENINFERENCE_SPAN_KIND)
+                != OpenInferenceSpanKindValues.AGENT.value
+            ):
+                continue
+            descendants = []
+            pending = list(children[(span["trace_id"], span["span_id"])])
+            while pending:
+                child = pending.pop()
+                descendants.append(child)
+                pending += children[(child["trace_id"], child["span_id"])]
+            model_calls = sorted(
+                (
+                    child
+                    for child in descendants
+                    if child["attributes"].get(SpanAttributes.OPENINFERENCE_SPAN_KIND)
+                    == OpenInferenceSpanKindValues.LLM.value
+                ),
+                key=lambda child: child["start_time"],
+            )
+            if not model_calls:
+                continue
+            for value_key, mime_key, model_call in (
+                (
+                    SpanAttributes.INPUT_VALUE,
+                    SpanAttributes.INPUT_MIME_TYPE,
+                    model_calls[0],
+                ),
+                (
+                    SpanAttributes.OUTPUT_VALUE,
+                    SpanAttributes.OUTPUT_MIME_TYPE,
+                    model_calls[-1],
+                ),
+            ):
+                value = model_call["attributes"].get(value_key)
+                if value and not attributes.get(value_key):
+                    attributes[value_key] = value
+                    if model_call["attributes"].get(mime_key):
+                        attributes[mime_key] = model_call["attributes"][mime_key]
 
     def _build_trace(
         self,
