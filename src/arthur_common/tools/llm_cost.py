@@ -1,8 +1,11 @@
+import logging
 from functools import lru_cache
 
 from litellm import cost_per_token
 
 from arthur_common.models.llm_model_providers import ModelProvider
+
+logger = logging.getLogger(__name__)
 
 # Route prefixes are the provider names plus a "/" (e.g. "bedrock/"); region prefixes
 # are not providers, so they stay a literal list
@@ -54,4 +57,53 @@ def per_token_rates(model_name: str | None) -> tuple[float, float] | None:
             return float(input_rate), float(output_rate)
         except Exception:
             continue
+    return None
+
+
+def compute_cost_from_tokens(
+    model_name: str,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cache_read_input_tokens: int = 0,
+    cache_creation_input_tokens: int = 0,
+) -> float | None:
+    """
+    Compute cost from token counts.
+
+    Args:
+        model_name: The model name (e.g., "gpt-4", "claude-3-opus")
+        input_tokens: Number of input tokens (includes any cached tokens)
+        output_tokens: Number of output tokens
+        cache_read_input_tokens: Input tokens served from cache (billed at the
+            discounted cache-read rate)
+        cache_creation_input_tokens: Input tokens written to cache (billed at
+            the cache-write rate)
+
+    Returns:
+        Cost, or None if the model is unrecognized or there are no tokens
+    """
+    if input_tokens == 0 and output_tokens == 0:
+        return None
+
+    cache_read_input_tokens = cache_read_input_tokens or 0
+    cache_creation_input_tokens = cache_creation_input_tokens or 0
+
+    last_error: Exception | None = None
+    for candidate in model_name_candidates(model_name):
+        try:
+            prompt_cost, completion_cost = cost_per_token(
+                model=candidate,
+                prompt_tokens=input_tokens,
+                completion_tokens=output_tokens,
+                cache_read_input_tokens=cache_read_input_tokens,
+                cache_creation_input_tokens=cache_creation_input_tokens,
+            )
+            return float(prompt_cost) + float(completion_cost)
+        except Exception as e:
+            last_error = e
+
+    logger.warning(
+        f"Unable to compute cost for unrecognized model {model_name!r}; "
+        f"cost is unknown and will not be counted: {last_error}",
+    )
     return None

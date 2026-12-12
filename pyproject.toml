@@ -22,6 +22,9 @@ dependencies = [
     "fastapi>=0.115.8",
     "simple-settings>=1.2.0",
     "openinference-semantic-conventions>=0.1.12,<0.2.0",
+    "opentelemetry-semantic-conventions>=0.65b0,<0.67",
+    "python-benedict>=0.40,<0.41",
+    "tiktoken>=0.14.0",
 ]
 
 [dependency-groups]

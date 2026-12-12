@@ -1,0 +1,277 @@
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from litellm import cost_per_token
+
+from arthur_common.tools.trace_builder import ProviderSpan, TraceBuilder
+from arthur_common.tools.trace_utils import extract_token_cost_from_span
+
+START = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+
+
+def make_span(
+    span_id: str,
+    attributes: dict,
+    parent_span_id: str | None = None,
+    trace_id: str = "trace-1",
+    offset_seconds: float = 0,
+    duration_seconds: float = 1,
+) -> ProviderSpan:
+    return ProviderSpan(
+        trace_id=trace_id,
+        span_id=span_id,
+        parent_span_id=parent_span_id,
+        name=f"span-{span_id}",
+        start_time=START + timedelta(seconds=offset_seconds),
+        end_time=START + timedelta(seconds=offset_seconds + duration_seconds),
+        status_code="STATUS_CODE_OK",
+        attributes=attributes,
+    )
+
+
+def test_builds_one_row_per_trace_with_rollup():
+    spans = [
+        make_span(
+            "root",
+            {
+                "openinference.span.kind": "AGENT",
+                "input.value": "where is order 1042?",
+                "output.value": "shipped",
+                "session.id": "session-1",
+                "user.id": "user-1",
+            },
+            duration_seconds=3,
+        ),
+        make_span(
+            "llm-1",
+            {
+                "openinference.span.kind": "LLM",
+                "llm.model_name": "gpt-4o",
+                "llm.token_count.prompt": 100,
+                "llm.token_count.completion": 20,
+            },
+            parent_span_id="root",
+            offset_seconds=1,
+        ),
+        make_span(
+            "llm-2",
+            {
+                "openinference.span.kind": "LLM",
+                "llm.model_name": "gpt-4o",
+                "llm.token_count.prompt": 50,
+                "llm.token_count.completion": 10,
+            },
+            parent_span_id="root",
+            offset_seconds=2,
+        ),
+        make_span("other-root", {}, trace_id="trace-2", offset_seconds=5),
+    ]
+
+    rows = TraceBuilder().build_trace_rows(spans, task_id="task-1")
+
+    assert [row["trace_id"] for row in rows] == ["trace-1", "trace-2"]
+    trace = rows[0]
+    assert trace["task_id"] == "task-1"
+    assert trace["span_count"] == 3
+    assert trace["duration_ms"] == 3000.0
+    assert trace["session_id"] == "session-1"
+    assert trace["user_id"] == "user-1"
+    assert trace["input_content"] == "where is order 1042?"
+    assert trace["output_content"] == "shipped"
+    assert trace["annotations"] == []
+    assert trace["ingest_bytes"] is None
+    assert trace["prompt_token_count"] == 150
+    assert trace["completion_token_count"] == 30
+    assert trace["total_token_count"] == 180
+    prompt_cost, completion_cost = cost_per_token(
+        model="gpt-4o",
+        prompt_tokens=150,
+        completion_tokens=30,
+    )
+    assert trace["total_token_cost"] == pytest.approx(prompt_cost + completion_cost)
+    assert trace["unpriced_span_count"] == 0
+    assert {span["status_code"] for span in trace["spans"]} == {"Ok"}
+
+
+def test_converts_gen_ai_attributes_to_openinference():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.request.model": "gpt-4o",
+            "gen_ai.system": "openai",
+            "gen_ai.usage.input_tokens": "100",
+            "gen_ai.usage.output_tokens": "20",
+            "gen_ai.input.messages": json.dumps(
+                [
+                    {"role": "user", "parts": [{"type": "text", "content": "Where is order 1042?"}]},
+                    {"role": "assistant", "parts": [{"type": "tool_call", "name": "get_order_status"}]},
+                    {"role": "user", "parts": [{"type": "tool_call_response", "response": {}}]},
+                ],
+            ),
+            "gen_ai.output.messages": json.dumps(
+                [{"role": "assistant", "parts": [{"type": "text", "content": "It shipped."}]}],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["span_kind"] == "LLM"
+    assert built["input_content"] == "Where is order 1042?"
+    assert built["output_content"] == "It shipped."
+    assert built["prompt_token_count"] == 100
+    assert built["completion_token_count"] == 20
+    assert built["total_token_count"] == 120
+    assert built["raw_data"]["attributes"]["llm"]["model_name"] == "gpt-4o"
+
+
+def test_reads_span_kinds_from_the_gen_ai_operation():
+    # As ADK records a request: the agent's name is on every span, model calls included
+    agent = {"gen_ai.agent.name": "order_helper"}
+    spans = [
+        make_span("agent", {**agent, "gen_ai.operation.name": "invoke_agent"}, duration_seconds=3),
+        make_span(
+            "llm",
+            {
+                **agent,
+                "gen_ai.operation.name": "generate_content",
+                "gen_ai.request.model": "gpt-4o",
+                "gen_ai.usage.input_tokens": "183",
+                "gen_ai.usage.output_tokens": "62",
+            },
+            parent_span_id="agent",
+        ),
+        make_span(
+            "tool",
+            {**agent, "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "lookup_product"},
+            parent_span_id="agent",
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+
+    assert [span["span_kind"] for span in row["spans"]] == ["AGENT", "LLM", "TOOL"]
+    assert row["prompt_token_count"] == 183
+    assert row["completion_token_count"] == 62
+
+
+def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_output():
+    # As ADK records a request: the first model call only asks for a tool
+    agent = {"gen_ai.agent.name": "order_helper"}
+    question = [{"role": "user", "parts": [{"type": "text", "content": "When will order 1043 ship?"}]}]
+    tool_call = {
+        "type": "tool_call",
+        "id": "get_order_status_0",
+        "name": "get_order_status",
+        "arguments": {"order_id": "1043"},
+    }
+    spans = [
+        make_span("agent", {**agent, "gen_ai.operation.name": "invoke_agent"}, duration_seconds=3),
+        make_span(
+            "first",
+            {
+                **agent,
+                "gen_ai.operation.name": "generate_content",
+                "gen_ai.input.messages": json.dumps(question),
+                "gen_ai.output.messages": json.dumps([{"role": "assistant", "parts": [tool_call]}]),
+            },
+            parent_span_id="agent",
+        ),
+        make_span(
+            "tool",
+            {**agent, "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "get_order_status"},
+            parent_span_id="agent",
+            offset_seconds=1,
+        ),
+        make_span(
+            "last",
+            {
+                **agent,
+                "gen_ai.operation.name": "generate_content",
+                "gen_ai.input.messages": json.dumps(question),
+                "gen_ai.output.messages": json.dumps(
+                    [{"role": "assistant", "parts": [{"type": "text", "content": "It hasn't shipped yet."}]}],
+                ),
+            },
+            parent_span_id="agent",
+            offset_seconds=2,
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+    built = {span["span_id"]: span for span in row["spans"]}
+
+    assert json.loads(built["first"]["output_content"]) == [tool_call]
+    assert built["agent"]["input_content"] == "When will order 1043 ship?"
+    assert built["agent"]["output_content"] == "It hasn't shipped yet."
+    assert built["agent"]["raw_data"]["attributes"]["input"]["value"] == "When will order 1043 ship?"
+    assert built["tool"]["input_content"] is None
+    assert built["tool"]["output_content"] is None
+
+
+def test_keeps_openinference_span_kind_over_gen_ai_attributes():
+    span = make_span(
+        "agent",
+        {"openinference.span.kind": "AGENT", "gen_ai.agent.name": "concierge"},
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+
+    assert row["spans"][0]["span_kind"] == "AGENT"
+
+
+def test_missing_token_counts_are_not_available():
+    span = make_span(
+        "llm",
+        {"openinference.span.kind": "LLM", "llm.model_name": "gpt-4o"},
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+
+    for field in (
+        "prompt_token_count",
+        "completion_token_count",
+        "total_token_count",
+        "total_token_cost",
+    ):
+        assert row[field] is None
+        assert row["spans"][0][field] is None
+
+
+def test_span_ids_are_stable_across_reads():
+    span = make_span("llm", {"openinference.span.kind": "LLM"})
+
+    first = TraceBuilder().build_trace_rows([span])
+    second = TraceBuilder().build_trace_rows([span])
+
+    assert first[0]["spans"][0]["id"] == second[0]["spans"][0]["id"]
+
+
+def test_unknown_model_is_unpriced():
+    token_data = extract_token_cost_from_span(
+        {
+            "attributes": {
+                "llm": {
+                    "model_name": "not-a-real-model",
+                    "token_count": {"prompt": 10, "completion": 5},
+                },
+            },
+        },
+        "LLM",
+    )
+
+    assert token_data.total_token_count == 15
+    assert token_data.total_token_cost is None
+    assert token_data.unpriced_span_count == 1
+
+
+def test_non_llm_span_has_no_tokens():
+    token_data = extract_token_cost_from_span(
+        {"attributes": {"llm": {"token_count": {"prompt": 10}}}},
+        "TOOL",
+    )
+
+    assert token_data.prompt_token_count is None
+    assert token_data.unpriced_span_count is None
