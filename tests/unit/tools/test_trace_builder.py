@@ -370,3 +370,68 @@ def test_openinference_session_wins_over_the_gen_ai_conversation():
     [row] = TraceBuilder().build_trace_rows([span])
 
     assert row["session_id"] == "session-1"
+
+
+def test_system_instructions_are_the_model_calls_first_input_message():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "generate_content",
+            "gen_ai.system_instructions": json.dumps(
+                [{"type": "text", "content": "You are the returns desk assistant."}],
+            ),
+            "gen_ai.input.messages": json.dumps(
+                [{"role": "user", "parts": [{"type": "text", "content": "Where is NW-1077?"}]}],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert [m["message"]["role"] for m in messages] == ["system", "user"]
+    system_text = messages[0]["message"]["contents"][0]["message_content"]["text"]
+    assert system_text == "You are the returns desk assistant."
+    assert built["input_content"] == "Where is NW-1077?"
+    assert "system_instructions" not in built["raw_data"]["attributes"].get("gen_ai", {})
+
+
+def test_bare_text_system_instructions_become_a_system_message():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.system_instructions": "Be brief.",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    [message] = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert message["message"]["role"] == "system"
+    assert message["message"]["contents"][0]["message_content"]["text"] == "Be brief."
+
+
+def test_system_instructions_are_not_added_beside_a_system_message():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.system_instructions": "Be brief.",
+            "gen_ai.input.messages": json.dumps(
+                [
+                    {"role": "system", "parts": [{"type": "text", "content": "Be kind."}]},
+                    {"role": "user", "parts": [{"type": "text", "content": "Hi"}]},
+                ],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert [m["message"]["role"] for m in messages] == ["system", "user"]
+    assert messages[0]["message"]["contents"][0]["message_content"]["text"] == "Be kind."

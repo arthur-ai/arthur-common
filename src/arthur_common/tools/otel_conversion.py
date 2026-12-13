@@ -27,6 +27,7 @@ from opentelemetry.semconv._incubating.attributes.gen_ai_attributes import (
     GEN_AI_REQUEST_TOP_P,
     GEN_AI_RESPONSE_MODEL,
     GEN_AI_SYSTEM,
+    GEN_AI_SYSTEM_INSTRUCTIONS,
     GEN_AI_TOOL_CALL_ARGUMENTS,
     GEN_AI_TOOL_CALL_ID,
     GEN_AI_TOOL_CALL_RESULT,
@@ -331,12 +332,50 @@ class OtelConversionService:
         self,
         span_attributes: dict[str, Any],
     ) -> tuple[dict[str, Any], set[str]]:
-        """Map input messages to openinference attributes"""
-        return self._map_messages(
-            span_attributes,
+        """Map input messages to openinference attributes, the system instructions
+        first as a system message, as OpenInference records a system prompt"""
+        converted_keys: set[str] = set()
+        messages = self._load_messages(
+            self._get_and_mark(span_attributes, GEN_AI_INPUT_MESSAGES, converted_keys),
+        )
+        instructions = self._system_instruction_parts(
+            span_attributes.get(GEN_AI_SYSTEM_INSTRUCTIONS),
+        )
+        if instructions and not any(
+            isinstance(message, dict) and message.get("role") == "system"
+            for message in messages
+        ):
+            converted_keys.add(GEN_AI_SYSTEM_INSTRUCTIONS)
+            messages = [{"role": "system", "parts": instructions}, *messages]
+
+        attrs, _ = self._map_messages(
+            {GEN_AI_INPUT_MESSAGES: messages},
             GEN_AI_INPUT_MESSAGES,
             SpanAttributes.LLM_INPUT_MESSAGES,
         )
+        return attrs, converted_keys
+
+    @staticmethod
+    def _system_instruction_parts(instructions: Any) -> list[dict[str, Any]]:
+        """The system instructions as message parts: they are a JSON list of parts,
+        or a bare text."""
+        if isinstance(instructions, str):
+            try:
+                parsed = json.loads(instructions)
+            except json.JSONDecodeError:
+                parsed = None
+            instructions = (
+                parsed
+                if isinstance(parsed, list)
+                else [{"type": "text", "content": instructions}]
+            )
+        if not isinstance(instructions, list):
+            return []
+        return [
+            ({"type": "text", "content": part} if isinstance(part, str) else part)
+            for part in instructions
+            if (isinstance(part, str) and part.strip()) or isinstance(part, dict)
+        ]
 
     def _map_output_messages(
         self,
