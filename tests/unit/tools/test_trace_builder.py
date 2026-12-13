@@ -275,3 +275,62 @@ def test_non_llm_span_has_no_tokens():
 
     assert token_data.prompt_token_count is None
     assert token_data.unpriced_span_count is None
+
+
+def test_tool_span_takes_its_call_arguments_and_result_as_input_and_output():
+    # As ADK records a tool call: the arguments and result are JSON strings
+    span = make_span(
+        "tool",
+        {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "get_order_status",
+            "gen_ai.tool.call.arguments": '{"order_id": "NW-1077"}',
+            "gen_ai.tool.call.result": '{"status": "in transit"}',
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["span_kind"] == "TOOL"
+    assert built["input_content"] == '{"order_id": "NW-1077"}'
+    assert built["output_content"] == '{"status": "in transit"}'
+    attributes = built["raw_data"]["attributes"]
+    assert attributes["input"]["mime_type"] == "application/json"
+    assert attributes["output"]["mime_type"] == "application/json"
+    assert "call" not in attributes["gen_ai"].get("tool", {})
+
+
+def test_tool_call_arguments_given_as_objects_are_json():
+    span = make_span(
+        "tool",
+        {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.call.arguments": {"order_id": "NW-1077"},
+            "gen_ai.tool.call.result": "in transit",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert json.loads(built["input_content"]) == {"order_id": "NW-1077"}
+    assert built["output_content"] == "in transit"
+
+
+def test_tool_span_keeps_its_openinference_input_and_output():
+    span = make_span(
+        "tool",
+        {
+            "gen_ai.operation.name": "execute_tool",
+            "input.value": "order NW-1077",
+            "gen_ai.tool.call.arguments": '{"order_id": "NW-1077"}',
+            "gen_ai.tool.call.result": '{"status": "in transit"}',
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["input_content"] == "order NW-1077"
+    assert built["output_content"] == '{"status": "in transit"}'

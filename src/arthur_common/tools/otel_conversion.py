@@ -27,7 +27,9 @@ from opentelemetry.semconv._incubating.attributes.gen_ai_attributes import (
     GEN_AI_REQUEST_TOP_P,
     GEN_AI_RESPONSE_MODEL,
     GEN_AI_SYSTEM,
+    GEN_AI_TOOL_CALL_ARGUMENTS,
     GEN_AI_TOOL_CALL_ID,
+    GEN_AI_TOOL_CALL_RESULT,
     GEN_AI_TOOL_DESCRIPTION,
     GEN_AI_TOOL_NAME,
     GEN_AI_TOOL_TYPE,
@@ -524,6 +526,29 @@ class OtelConversionService:
         )
         if tool_call_id:
             attrs[ToolCallAttributes.TOOL_CALL_ID] = str(tool_call_id)
+
+        # The call's arguments and result are the tool span's input and output,
+        # unless the span already carries OpenInference ones
+        for gen_ai_key, value_key, mime_key in (
+            (
+                GEN_AI_TOOL_CALL_ARGUMENTS,
+                SpanAttributes.INPUT_VALUE,
+                SpanAttributes.INPUT_MIME_TYPE,
+            ),
+            (
+                GEN_AI_TOOL_CALL_RESULT,
+                SpanAttributes.OUTPUT_VALUE,
+                SpanAttributes.OUTPUT_MIME_TYPE,
+            ),
+        ):
+            if value_key in span_attributes:
+                continue
+            value = self._to_string_content(
+                self._get_and_mark(span_attributes, gen_ai_key, converted_keys),
+            )
+            if value:
+                attrs[value_key] = value
+                attrs[mime_key] = self._get_mime_type(value)
 
         return attrs, converted_keys
 
