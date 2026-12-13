@@ -334,3 +334,39 @@ def test_tool_span_keeps_its_openinference_input_and_output():
 
     assert built["input_content"] == "order NW-1077"
     assert built["output_content"] == '{"status": "in transit"}'
+
+
+def test_session_comes_from_the_gen_ai_conversation():
+    # As ADK records a request: the conversation id is on the agent and model spans
+    spans = [
+        make_span(
+            "agent",
+            {"gen_ai.operation.name": "invoke_agent", "gen_ai.conversation.id": "conv-7"},
+            duration_seconds=3,
+        ),
+        make_span(
+            "tool",
+            {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "lookup"},
+            parent_span_id="agent",
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+
+    assert row["session_id"] == "conv-7"
+    assert [span["session_id"] for span in row["spans"]] == ["conv-7", None]
+
+
+def test_openinference_session_wins_over_the_gen_ai_conversation():
+    span = make_span(
+        "agent",
+        {
+            "gen_ai.operation.name": "invoke_agent",
+            "session.id": "session-1",
+            "gen_ai.conversation.id": "conv-7",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+
+    assert row["session_id"] == "session-1"

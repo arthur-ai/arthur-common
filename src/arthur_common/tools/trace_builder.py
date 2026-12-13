@@ -15,6 +15,9 @@ from datetime import datetime
 from typing import Any, Optional, TypedDict
 
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
+from opentelemetry.semconv._incubating.attributes.gen_ai_attributes import (
+    GEN_AI_CONVERSATION_ID,
+)
 
 from arthur_common.models.response_schemas import SpanWithMetricsResponse
 from arthur_common.tools.otel_conversion import OtelConversionService
@@ -116,8 +119,12 @@ class TraceBuilder:
             start_time=span["start_time"],
             end_time=span["end_time"],
             task_id=task_id,
+            # OpenInference's session, else the OTel GenAI conversation
             session_id=value_to_string(
                 get_nested_value(nested_attributes, SpanAttributes.SESSION_ID),
+            )
+            or value_to_string(
+                get_nested_value(nested_attributes, GEN_AI_CONVERSATION_ID),
             ),
             user_id=value_to_string(
                 get_nested_value(nested_attributes, SpanAttributes.USER_ID),
