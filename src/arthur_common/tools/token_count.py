@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import Any, overload
 
 import tiktoken
@@ -34,8 +35,9 @@ class TokenCounter:
         if not query:
             return 0
 
-        # Split into words
-        words = query.split()
+        # Split into words, each with the whitespace before it, so the chunks
+        # join back to the original text
+        words = re.split(r"(?<=\S)(?=\s)", query)
 
         # For short texts, encode directly
         if len(words) <= self.CHUNK_SIZE:
@@ -45,7 +47,7 @@ class TokenCounter:
         total_tokens = 0
         for i in range(0, len(words), self.CHUNK_SIZE):
             chunk_words = words[i : i + self.CHUNK_SIZE]
-            chunk_text = " ".join(chunk_words)
+            chunk_text = "".join(chunk_words)
             total_tokens += len(self.encoder.encode(chunk_text))
 
         return total_tokens
