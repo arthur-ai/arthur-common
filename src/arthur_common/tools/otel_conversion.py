@@ -342,14 +342,13 @@ class OtelConversionService:
         instructions = self._system_instruction_parts(
             span_attributes.get(GEN_AI_SYSTEM_INSTRUCTIONS),
         )
+        # OpenInference input messages already on the span are left as they are
         has_system_message = any(
             isinstance(message, dict) and message.get("role") == "system"
             for message in messages
         ) or any(
             key.startswith(f"{SpanAttributes.LLM_INPUT_MESSAGES}.")
-            and key.endswith(MessageAttributes.MESSAGE_ROLE)
-            and value == "system"
-            for key, value in span_attributes.items()
+            for key in span_attributes
         )
         if instructions and not has_system_message:
             converted_keys.add(GEN_AI_SYSTEM_INSTRUCTIONS)
@@ -592,7 +591,7 @@ class OtelConversionService:
             value = self._to_string_content(
                 self._get_and_mark(span_attributes, gen_ai_key, converted_keys),
             )
-            if value:
+            if value is not None:
                 attrs[value_key] = value
                 attrs[mime_key] = self._get_mime_type(value)
 

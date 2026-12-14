@@ -478,3 +478,42 @@ def test_tool_span_keeps_its_call_arguments_and_result_beside_messages():
 
     assert json.loads(built["input_content"]) == {"order_id": "NW-1077"}
     assert json.loads(built["output_content"]) == {"status": "shipped"}
+
+
+def test_system_instructions_leave_openinference_input_messages_as_they_are():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.system_instructions": "Be brief.",
+            "llm.input_messages.0.message.role": "user",
+            "llm.input_messages.0.message.content": "Where is NW-1077?",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert [m["message"] for m in messages] == [
+        {"role": "user", "content": "Where is NW-1077?"},
+    ]
+
+
+def test_tool_span_keeps_an_empty_call_result():
+    span = make_span(
+        "cancel_order",
+        {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "cancel_order",
+            "gen_ai.tool.call.result": "",
+            "gen_ai.output.messages": json.dumps(
+                [{"role": "assistant", "parts": [{"type": "text", "content": "Cancelled."}]}],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["output_content"] == ""
