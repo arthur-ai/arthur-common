@@ -435,3 +435,46 @@ def test_system_instructions_are_not_added_beside_a_system_message():
     messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
     assert [m["message"]["role"] for m in messages] == ["system", "user"]
     assert messages[0]["message"]["contents"][0]["message_content"]["text"] == "Be kind."
+
+
+def test_system_instructions_are_not_added_over_an_openinference_system_message():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "gen_ai.system_instructions": "Be brief.",
+            "llm.input_messages.0.message.role": "system",
+            "llm.input_messages.0.message.content": "Be kind.",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert [m["message"]["role"] for m in messages] == ["system"]
+    assert messages[0]["message"] == {"role": "system", "content": "Be kind."}
+
+
+def test_tool_span_keeps_its_call_arguments_and_result_beside_messages():
+    span = make_span(
+        "lookup_order",
+        {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "lookup_order",
+            "gen_ai.tool.call.arguments": json.dumps({"order_id": "NW-1077"}),
+            "gen_ai.tool.call.result": json.dumps({"status": "shipped"}),
+            "gen_ai.input.messages": json.dumps(
+                [{"role": "user", "parts": [{"type": "text", "content": "Where is NW-1077?"}]}],
+            ),
+            "gen_ai.output.messages": json.dumps(
+                [{"role": "assistant", "parts": [{"type": "text", "content": "It shipped."}]}],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert json.loads(built["input_content"]) == {"order_id": "NW-1077"}
+    assert json.loads(built["output_content"]) == {"status": "shipped"}

@@ -106,9 +106,10 @@ class OtelConversionService:
             self._map_input_messages,
             self._map_output_messages,
             self._map_token_counts,
-            self._map_tool_execution,
             self._map_input_value,
             self._map_output_value,
+            # Last, so a tool call's arguments and result are not replaced by message text
+            self._map_tool_execution,
         ]
 
         for mapper in mappers:
@@ -341,10 +342,16 @@ class OtelConversionService:
         instructions = self._system_instruction_parts(
             span_attributes.get(GEN_AI_SYSTEM_INSTRUCTIONS),
         )
-        if instructions and not any(
+        has_system_message = any(
             isinstance(message, dict) and message.get("role") == "system"
             for message in messages
-        ):
+        ) or any(
+            key.startswith(f"{SpanAttributes.LLM_INPUT_MESSAGES}.")
+            and key.endswith(MessageAttributes.MESSAGE_ROLE)
+            and value == "system"
+            for key, value in span_attributes.items()
+        )
+        if instructions and not has_system_message:
             converted_keys.add(GEN_AI_SYSTEM_INSTRUCTIONS)
             messages = [{"role": "system", "parts": instructions}, *messages]
 
