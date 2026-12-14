@@ -80,3 +80,8 @@ def test_otel_array_and_key_value_list_values_are_decoded():
 
     assert attributes["tags"] == ["a", 2]
     assert attributes["labels"] == {"team": "search", "ids": [7]}
+
+
+def test_key_merely_ending_in_arguments_is_not_json():
+    assert not SpanSemanticConventions.should_deserialize_as_json("request.arguments")
+    assert SpanSemanticConventions.get_expected_type("request.arguments") == "unknown"
