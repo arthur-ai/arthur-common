@@ -517,3 +517,25 @@ def test_tool_span_keeps_an_empty_call_result():
     [built] = row["spans"]
 
     assert built["output_content"] == ""
+
+
+def test_openinference_input_messages_win_over_gen_ai_input_messages():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "llm.input_messages.0.message.role": "user",
+            "llm.input_messages.0.message.content": "Where is NW-1077?",
+            "gen_ai.input.messages": json.dumps(
+                [{"role": "system", "parts": [{"type": "text", "content": "Be brief."}]}],
+            ),
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
+    assert [m["message"] for m in messages] == [
+        {"role": "user", "content": "Where is NW-1077?"},
+    ]

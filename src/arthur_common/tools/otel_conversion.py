@@ -335,6 +335,13 @@ class OtelConversionService:
     ) -> tuple[dict[str, Any], set[str]]:
         """Map input messages to openinference attributes, the system instructions
         first as a system message, as OpenInference records a system prompt"""
+        # OpenInference input messages already on the span are left as they are
+        if any(
+            key.startswith(f"{SpanAttributes.LLM_INPUT_MESSAGES}.")
+            for key in span_attributes
+        ):
+            return {}, set()
+
         converted_keys: set[str] = set()
         messages = self._load_messages(
             self._get_and_mark(span_attributes, GEN_AI_INPUT_MESSAGES, converted_keys),
@@ -342,15 +349,10 @@ class OtelConversionService:
         instructions = self._system_instruction_parts(
             span_attributes.get(GEN_AI_SYSTEM_INSTRUCTIONS),
         )
-        # OpenInference input messages already on the span are left as they are
-        has_system_message = any(
+        if instructions and not any(
             isinstance(message, dict) and message.get("role") == "system"
             for message in messages
-        ) or any(
-            key.startswith(f"{SpanAttributes.LLM_INPUT_MESSAGES}.")
-            for key in span_attributes
-        )
-        if instructions and not has_system_message:
+        ):
             converted_keys.add(GEN_AI_SYSTEM_INSTRUCTIONS)
             messages = [{"role": "system", "parts": instructions}, *messages]
 
