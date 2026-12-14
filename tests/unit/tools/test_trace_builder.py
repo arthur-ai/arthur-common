@@ -727,3 +727,25 @@ def test_openinference_input_and_output_win_over_their_aliases():
 
     assert built["input_content"] == "openinference input"
     assert built["output_content"] == "openinference output"
+
+
+def test_agent_span_takes_an_empty_input_and_output_from_its_model_call():
+    spans = [
+        make_span("agent", {"openinference.span.kind": "AGENT"}),
+        make_span(
+            "llm",
+            {
+                "openinference.span.kind": "LLM",
+                "input.value": "",
+                "output.value": "",
+            },
+            parent_span_id="agent",
+            offset_seconds=1,
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+    [agent] = [span for span in row["spans"] if span["span_id"] == "agent"]
+
+    assert agent["input_content"] == ""
+    assert agent["output_content"] == ""
