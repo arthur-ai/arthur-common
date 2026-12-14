@@ -85,3 +85,15 @@ def test_otel_array_and_key_value_list_values_are_decoded():
 def test_key_merely_ending_in_arguments_is_not_json():
     assert not SpanSemanticConventions.should_deserialize_as_json("request.arguments")
     assert SpanSemanticConventions.get_expected_type("request.arguments") == "unknown"
+
+
+def test_a_decoded_json_payload_is_kept_as_it_is():
+    attributes = normalize(
+        {
+            "metadata": json.dumps({"metadata": "123"}),
+            "llm.invocation_parameters": json.dumps({"metadata": '{"x": 1}'}),
+        },
+    )
+
+    assert attributes["metadata"] == {"metadata": "123"}
+    assert attributes["llm"]["invocation_parameters"] == {"metadata": '{"x": 1}'}

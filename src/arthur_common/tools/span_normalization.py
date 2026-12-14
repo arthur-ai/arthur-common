@@ -69,9 +69,7 @@ class SpanNormalizationService:
 
         # Unflatten the dotted attribute keys to nested dicts. Only the keys are
         # split: values, such as deserialized JSON payloads, are kept as they are.
-        result["attributes"] = self._convert_numeric_keys_to_lists(
-            self._unflatten_attributes(attrs),
-        )
+        result["attributes"] = self._unflatten_attributes(attrs)
         nested = result
 
         # Deserialize any remaining JSON strings in nested structures (e.g., tool_call arguments)
@@ -80,6 +78,9 @@ class SpanNormalizationService:
         except Exception as e:
             logger.error(f"Error deserializing nested JSON fields: {e}", exc_info=True)
 
+        nested["attributes"] = self._convert_numeric_keys_to_lists(
+            nested["attributes"],
+        )
         return nested
 
     def _convert_otel_to_flat_dict(
@@ -418,7 +419,9 @@ class SpanNormalizationService:
             Structure with JSON strings deserialized
         """
         if isinstance(obj, dict):
-            result: dict[str, Any] = {}
+            result: dict[str, Any] = (
+                _AttributeTree() if isinstance(obj, _AttributeTree) else {}
+            )
             for key, value in obj.items():
                 # Check if this key should be deserialized based on conventions
                 if self.conventions.should_deserialize_as_json(key) and isinstance(
@@ -426,11 +429,17 @@ class SpanNormalizationService:
                     str,
                 ):
                     try:
-                        # Deserialize and then recurse in case the result contains more nested structures
-                        deserialized = json.loads(value)
-                        result[key] = self._deserialize_nested_json_fields(deserialized)
+                        # A decoded payload is kept as it is
+                        result[key] = json.loads(value)
                     except (json.JSONDecodeError, TypeError):
                         result[key] = value
+                elif isinstance(obj, _AttributeTree) and not isinstance(
+                    value,
+                    _AttributeTree,
+                ):
+                    # An attribute value, such as a payload decoded earlier, is
+                    # kept as it is
+                    result[key] = value
                 else:
                     result[key] = self._deserialize_nested_json_fields(value)
             return result
