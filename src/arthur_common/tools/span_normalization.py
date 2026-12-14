@@ -155,17 +155,51 @@ class SpanNormalizationService:
             raw = bool(value_dict["boolValue"])
             return self._convert_bool_to_type(raw, expected_type, key)
 
-        elif "arrayValue" in value_dict:
-            # Arrays are already lists in OTEL format
-            return cast(list[Any], value_dict["arrayValue"])
-
-        elif "kvlistValue" in value_dict:
-            # Key-value lists - convert to dict
-            return cast(dict[str, Any], value_dict["kvlistValue"])
+        elif "arrayValue" in value_dict or "kvlistValue" in value_dict:
+            # Arrays and key-value lists - decode their elements
+            return cast(
+                list[Any] | dict[str, Any],
+                self._decode_otel_value(value_dict),
+            )
 
         else:
             # Fallback to generic extraction
             return value_dict_to_value(value_dict)
+
+    def _decode_otel_value(self, value: Any) -> Any:
+        """
+        Decode an OTEL AnyValue, including arrays and key-value lists, recursively.
+
+        In OTEL JSON an array is {"arrayValue": {"values": [AnyValue, ...]}} and a
+        key-value list is {"kvlistValue": {"values": [{"key", "value"}, ...]}}, each
+        value itself an AnyValue.
+        An array given as a plain list is kept as a list.
+
+        Args:
+            value: OTEL value dictionary, or an already plain value
+
+        Returns:
+            Plain Python value
+        """
+        if not isinstance(value, dict):
+            return value
+        if "arrayValue" in value:
+            array = value["arrayValue"]
+            if isinstance(array, dict):
+                array = array.get("values", [])
+            if isinstance(array, list):
+                return [self._decode_otel_value(item) for item in array]
+            return array
+        if "kvlistValue" in value:
+            kvlist = value["kvlistValue"]
+            if isinstance(kvlist, dict) and isinstance(kvlist.get("values"), list):
+                return {
+                    item.get("key"): self._decode_otel_value(item.get("value"))
+                    for item in kvlist["values"]
+                    if isinstance(item, dict)
+                }
+            return kvlist
+        return value_dict_to_value(value)
 
     def _convert_string_to_type(
         self,

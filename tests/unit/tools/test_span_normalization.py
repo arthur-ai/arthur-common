@@ -46,3 +46,37 @@ def test_indexed_attributes_become_lists():
         {"message": {"content": "first"}},
         {"message": {"content": "second"}},
     ]
+
+
+def test_otel_array_and_key_value_list_values_are_decoded():
+    attributes = normalize(
+        [
+            {
+                "key": "tags",
+                "value": {
+                    "arrayValue": {
+                        "values": [{"stringValue": "a"}, {"intValue": "2"}],
+                    },
+                },
+            },
+            {
+                "key": "labels",
+                "value": {
+                    "kvlistValue": {
+                        "values": [
+                            {"key": "team", "value": {"stringValue": "search"}},
+                            {
+                                "key": "ids",
+                                "value": {
+                                    "arrayValue": {"values": [{"intValue": "7"}]},
+                                },
+                            },
+                        ],
+                    },
+                },
+            },
+        ],
+    )
+
+    assert attributes["tags"] == ["a", 2]
+    assert attributes["labels"] == {"team": "search", "ids": [7]}
