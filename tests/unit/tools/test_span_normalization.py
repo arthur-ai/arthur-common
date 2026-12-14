@@ -97,3 +97,16 @@ def test_a_decoded_json_payload_is_kept_as_it_is():
 
     assert attributes["metadata"] == {"metadata": "123"}
     assert attributes["llm"]["invocation_parameters"] == {"metadata": '{"x": 1}'}
+
+
+def test_dotted_keys_inside_an_otel_json_value_are_kept():
+    attributes = normalize(
+        [
+            {
+                "key": "metadata",
+                "value": {"stringValue": json.dumps({"user.tier": "gold"})},
+            },
+        ],
+    )
+
+    assert attributes["metadata"] == {"user.tier": "gold"}
