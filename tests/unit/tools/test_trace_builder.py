@@ -597,3 +597,32 @@ def test_traces_are_ordered_by_start_instant_across_utc_offsets():
     rows = TraceBuilder().build_trace_rows([later, earlier])
 
     assert [row["trace_id"] for row in rows] == ["earlier", "later"]
+
+
+def test_agent_span_keeps_an_empty_input_and_output():
+    spans = [
+        make_span(
+            "agent",
+            {
+                "openinference.span.kind": "AGENT",
+                "input.value": "",
+                "output.value": "",
+            },
+        ),
+        make_span(
+            "llm",
+            {
+                "openinference.span.kind": "LLM",
+                "input.value": "question",
+                "output.value": "answer",
+            },
+            parent_span_id="agent",
+            offset_seconds=1,
+        ),
+    ]
+
+    [row] = TraceBuilder().build_trace_rows(spans)
+    [agent] = [span for span in row["spans"] if span["span_id"] == "agent"]
+
+    assert agent["input_content"] == ""
+    assert agent["output_content"] == ""

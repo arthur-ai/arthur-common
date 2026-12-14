@@ -205,7 +205,8 @@ class TraceBuilder:
                 ),
             ):
                 value = model_call["attributes"].get(value_key)
-                if value and not attributes.get(value_key):
+                # An empty value the span supplied is kept; only a missing one is filled
+                if value and attributes.get(value_key) is None:
                     attributes[value_key] = value
                     if model_call["attributes"].get(mime_key):
                         attributes[mime_key] = model_call["attributes"][mime_key]
