@@ -41,14 +41,14 @@ class TokenCounter:
 
         # For short texts, encode directly
         if len(words) <= self.CHUNK_SIZE:
-            return len(self.encoder.encode(query))
+            return len(self.encoder.encode_ordinary(query))
 
         # For long texts, process in word-based chunks
         total_tokens = 0
         for i in range(0, len(words), self.CHUNK_SIZE):
             chunk_words = words[i : i + self.CHUNK_SIZE]
             chunk_text = "".join(chunk_words)
-            total_tokens += len(self.encoder.encode(chunk_text))
+            total_tokens += len(self.encoder.encode_ordinary(chunk_text))
 
         return total_tokens
 
