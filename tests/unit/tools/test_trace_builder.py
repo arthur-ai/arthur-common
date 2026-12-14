@@ -626,3 +626,22 @@ def test_agent_span_keeps_an_empty_input_and_output():
 
     assert agent["input_content"] == ""
     assert agent["output_content"] == ""
+
+
+def test_openinference_input_and_output_win_over_their_aliases():
+    span = make_span(
+        "llm",
+        {
+            "gen_ai.operation.name": "chat",
+            "input.value": "openinference input",
+            "gen_ai.prompt": "alias input",
+            "output.value": "openinference output",
+            "output": "alias output",
+        },
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["input_content"] == "openinference input"
+    assert built["output_content"] == "openinference output"

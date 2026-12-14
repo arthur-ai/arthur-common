@@ -251,7 +251,10 @@ class OtelConversionService:
             "input",
             converted_keys,
         ) or self._get_and_mark(span_attributes, "gen_ai.prompt", converted_keys)
-        if not input_val and SpanAttributes.INPUT_VALUE not in span_attributes:
+        # A span's OpenInference input wins; its aliases are still consumed
+        if SpanAttributes.INPUT_VALUE in span_attributes:
+            return {}, converted_keys
+        if not input_val:
             user_texts = self._message_texts(
                 span_attributes.get(GEN_AI_INPUT_MESSAGES),
                 "user",
@@ -278,7 +281,10 @@ class OtelConversionService:
             "output",
             converted_keys,
         ) or self._get_and_mark(span_attributes, "gen_ai.completion", converted_keys)
-        if not output_val and SpanAttributes.OUTPUT_VALUE not in span_attributes:
+        # A span's OpenInference output wins; its aliases are still consumed
+        if SpanAttributes.OUTPUT_VALUE in span_attributes:
+            return {}, converted_keys
+        if not output_val:
             output_messages = span_attributes.get(GEN_AI_OUTPUT_MESSAGES)
             output_val = "\n".join(
                 self._message_texts(output_messages),
