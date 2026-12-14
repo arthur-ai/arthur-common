@@ -110,3 +110,9 @@ def test_dotted_keys_inside_an_otel_json_value_are_kept():
     )
 
     assert attributes["metadata"] == {"user.tier": "gold"}
+
+
+def test_a_decoded_json_string_is_kept_as_it_is():
+    attributes = normalize({"metadata": json.dumps("123")})
+
+    assert attributes["metadata"] == "123"

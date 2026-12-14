@@ -423,8 +423,16 @@ class SpanNormalizationService:
                 _AttributeTree() if isinstance(obj, _AttributeTree) else {}
             )
             for key, value in obj.items():
+                if isinstance(obj, _AttributeTree) and not isinstance(
+                    value,
+                    _AttributeTree,
+                ):
+                    # An attribute value is kept as it is: its key was already
+                    # checked against the conventions, and a payload decoded
+                    # then, a string included, is not decoded again
+                    result[key] = value
                 # Check if this key should be deserialized based on conventions
-                if self.conventions.should_deserialize_as_json(key) and isinstance(
+                elif self.conventions.should_deserialize_as_json(key) and isinstance(
                     value,
                     str,
                 ):
@@ -433,13 +441,6 @@ class SpanNormalizationService:
                         result[key] = json.loads(value)
                     except (json.JSONDecodeError, TypeError):
                         result[key] = value
-                elif isinstance(obj, _AttributeTree) and not isinstance(
-                    value,
-                    _AttributeTree,
-                ):
-                    # An attribute value, such as a payload decoded earlier, is
-                    # kept as it is
-                    result[key] = value
                 else:
                     result[key] = self._deserialize_nested_json_fields(value)
             return result
