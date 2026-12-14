@@ -362,11 +362,14 @@ class OtelConversionService:
             converted_keys.add(GEN_AI_SYSTEM_INSTRUCTIONS)
             messages = [{"role": "system", "parts": instructions}, *messages]
 
-        attrs, _ = self._map_messages(
+        attrs, message_keys = self._map_messages(
             {GEN_AI_INPUT_MESSAGES: messages},
             GEN_AI_INPUT_MESSAGES,
             SpanAttributes.LLM_INPUT_MESSAGES,
         )
+        # A part that was not converted keeps the source attributes it came from
+        if GEN_AI_INPUT_MESSAGES not in message_keys:
+            return attrs, set()
         return attrs, converted_keys
 
     @staticmethod
@@ -425,7 +428,8 @@ class OtelConversionService:
         if not isinstance(messages, list):
             return {}, converted_keys
 
-        attrs = {}
+        attrs: dict[str, Any] = {}
+        all_converted = True
         for msg_idx, msg in enumerate(messages):
             if not isinstance(msg, dict):
                 continue
@@ -439,8 +443,12 @@ class OtelConversionService:
 
             # Process parts
             parts = msg.get("parts", [])
-            self._process_message_parts(attrs, msg_prefix, parts)
+            if not self._process_message_parts(attrs, msg_prefix, parts):
+                all_converted = False
 
+        # The messages are kept when a part was not converted, so it is not lost
+        if not all_converted:
+            converted_keys.discard(source_key)
         return attrs, converted_keys
 
     def _process_message_parts(
@@ -448,11 +456,13 @@ class OtelConversionService:
         attrs: dict[str, Any],
         msg_prefix: str,
         parts: list[dict[str, Any]],
-    ) -> None:
-        """Process message parts and add to attributes"""
+    ) -> bool:
+        """Process message parts and add to attributes. Returns whether every part
+        has a type that is converted."""
         if not isinstance(parts, list):
-            return
+            return True
 
+        all_converted = True
         content_idx = 0
         tool_idx = 0
 
@@ -516,6 +526,12 @@ class OtelConversionService:
                         f"{content_prefix}{MessageContentAttributes.MESSAGE_CONTENT_TEXT}"
                     ] = response
                     content_idx += 1
+
+            else:
+                # Such as a uri, file or blob part
+                all_converted = False
+
+        return all_converted
 
     def _map_token_counts(
         self,
