@@ -261,6 +261,9 @@ class TraceBuilder:
         coerces each value to the type its semantic convention expects."""
         otel_attributes = []
         for key, value in attributes.items():
+            # An attribute without a value has nothing to convert
+            if value is None:
+                continue
             if isinstance(value, bool):
                 otel_value: Any = {"boolValue": value}
             elif isinstance(value, int):

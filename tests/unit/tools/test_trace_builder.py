@@ -749,3 +749,16 @@ def test_agent_span_takes_an_empty_input_and_output_from_its_model_call():
 
     assert agent["input_content"] == ""
     assert agent["output_content"] == ""
+
+
+def test_attribute_without_a_value_is_skipped():
+    span = make_span(
+        "llm",
+        {"openinference.span.kind": "LLM", "input.value": "question", "user.id": None},
+    )
+
+    [row] = TraceBuilder().build_trace_rows([span])
+    [built] = row["spans"]
+
+    assert built["input_content"] == "question"
+    assert "user" not in built["raw_data"]["attributes"]
