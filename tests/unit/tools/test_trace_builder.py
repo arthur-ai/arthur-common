@@ -105,13 +105,27 @@ def test_converts_gen_ai_attributes_to_openinference():
             "gen_ai.usage.output_tokens": "20",
             "gen_ai.input.messages": json.dumps(
                 [
-                    {"role": "user", "parts": [{"type": "text", "content": "Where is order 1042?"}]},
-                    {"role": "assistant", "parts": [{"type": "tool_call", "name": "get_order_status"}]},
-                    {"role": "user", "parts": [{"type": "tool_call_response", "response": {}}]},
+                    {
+                        "role": "user",
+                        "parts": [{"type": "text", "content": "Where is order 1042?"}],
+                    },
+                    {
+                        "role": "assistant",
+                        "parts": [{"type": "tool_call", "name": "get_order_status"}],
+                    },
+                    {
+                        "role": "user",
+                        "parts": [{"type": "tool_call_response", "response": {}}],
+                    },
                 ],
             ),
             "gen_ai.output.messages": json.dumps(
-                [{"role": "assistant", "parts": [{"type": "text", "content": "It shipped."}]}],
+                [
+                    {
+                        "role": "assistant",
+                        "parts": [{"type": "text", "content": "It shipped."}],
+                    }
+                ],
             ),
         },
     )
@@ -132,7 +146,11 @@ def test_reads_span_kinds_from_the_gen_ai_operation():
     # As ADK records a request: the agent's name is on every span, model calls included
     agent = {"gen_ai.agent.name": "order_helper"}
     spans = [
-        make_span("agent", {**agent, "gen_ai.operation.name": "invoke_agent"}, duration_seconds=3),
+        make_span(
+            "agent",
+            {**agent, "gen_ai.operation.name": "invoke_agent"},
+            duration_seconds=3,
+        ),
         make_span(
             "llm",
             {
@@ -146,7 +164,11 @@ def test_reads_span_kinds_from_the_gen_ai_operation():
         ),
         make_span(
             "tool",
-            {**agent, "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "lookup_product"},
+            {
+                **agent,
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": "lookup_product",
+            },
             parent_span_id="agent",
         ),
     ]
@@ -161,7 +183,12 @@ def test_reads_span_kinds_from_the_gen_ai_operation():
 def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_output():
     # As ADK records a request: the first model call only asks for a tool
     agent = {"gen_ai.agent.name": "order_helper"}
-    question = [{"role": "user", "parts": [{"type": "text", "content": "When will order 1043 ship?"}]}]
+    question = [
+        {
+            "role": "user",
+            "parts": [{"type": "text", "content": "When will order 1043 ship?"}],
+        }
+    ]
     tool_call = {
         "type": "tool_call",
         "id": "get_order_status_0",
@@ -169,20 +196,30 @@ def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_outpu
         "arguments": {"order_id": "1043"},
     }
     spans = [
-        make_span("agent", {**agent, "gen_ai.operation.name": "invoke_agent"}, duration_seconds=3),
+        make_span(
+            "agent",
+            {**agent, "gen_ai.operation.name": "invoke_agent"},
+            duration_seconds=3,
+        ),
         make_span(
             "first",
             {
                 **agent,
                 "gen_ai.operation.name": "generate_content",
                 "gen_ai.input.messages": json.dumps(question),
-                "gen_ai.output.messages": json.dumps([{"role": "assistant", "parts": [tool_call]}]),
+                "gen_ai.output.messages": json.dumps(
+                    [{"role": "assistant", "parts": [tool_call]}]
+                ),
             },
             parent_span_id="agent",
         ),
         make_span(
             "tool",
-            {**agent, "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "get_order_status"},
+            {
+                **agent,
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": "get_order_status",
+            },
             parent_span_id="agent",
             offset_seconds=1,
         ),
@@ -193,7 +230,14 @@ def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_outpu
                 "gen_ai.operation.name": "generate_content",
                 "gen_ai.input.messages": json.dumps(question),
                 "gen_ai.output.messages": json.dumps(
-                    [{"role": "assistant", "parts": [{"type": "text", "content": "It hasn't shipped yet."}]}],
+                    [
+                        {
+                            "role": "assistant",
+                            "parts": [
+                                {"type": "text", "content": "It hasn't shipped yet."}
+                            ],
+                        }
+                    ],
                 ),
             },
             parent_span_id="agent",
@@ -207,7 +251,10 @@ def test_agent_span_takes_its_first_model_calls_input_and_last_model_calls_outpu
     assert json.loads(built["first"]["output_content"]) == [tool_call]
     assert built["agent"]["input_content"] == "When will order 1043 ship?"
     assert built["agent"]["output_content"] == "It hasn't shipped yet."
-    assert built["agent"]["raw_data"]["attributes"]["input"]["value"] == "When will order 1043 ship?"
+    assert (
+        built["agent"]["raw_data"]["attributes"]["input"]["value"]
+        == "When will order 1043 ship?"
+    )
     assert built["tool"]["input_content"] is None
     assert built["tool"]["output_content"] is None
 
@@ -342,7 +389,10 @@ def test_session_comes_from_the_gen_ai_conversation():
     spans = [
         make_span(
             "agent",
-            {"gen_ai.operation.name": "invoke_agent", "gen_ai.conversation.id": "conv-7"},
+            {
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.conversation.id": "conv-7",
+            },
             duration_seconds=3,
         ),
         make_span(
@@ -382,7 +432,12 @@ def test_system_instructions_are_the_model_calls_first_input_message():
                 [{"type": "text", "content": "You are the returns desk assistant."}],
             ),
             "gen_ai.input.messages": json.dumps(
-                [{"role": "user", "parts": [{"type": "text", "content": "Where is NW-1077?"}]}],
+                [
+                    {
+                        "role": "user",
+                        "parts": [{"type": "text", "content": "Where is NW-1077?"}],
+                    }
+                ],
             ),
         },
     )
@@ -395,7 +450,9 @@ def test_system_instructions_are_the_model_calls_first_input_message():
     system_text = messages[0]["message"]["contents"][0]["message_content"]["text"]
     assert system_text == "You are the returns desk assistant."
     assert built["input_content"] == "Where is NW-1077?"
-    assert "system_instructions" not in built["raw_data"]["attributes"].get("gen_ai", {})
+    assert "system_instructions" not in built["raw_data"]["attributes"].get(
+        "gen_ai", {}
+    )
 
 
 def test_bare_text_system_instructions_become_a_system_message():
@@ -423,7 +480,10 @@ def test_system_instructions_are_not_added_beside_a_system_message():
             "gen_ai.system_instructions": "Be brief.",
             "gen_ai.input.messages": json.dumps(
                 [
-                    {"role": "system", "parts": [{"type": "text", "content": "Be kind."}]},
+                    {
+                        "role": "system",
+                        "parts": [{"type": "text", "content": "Be kind."}],
+                    },
                     {"role": "user", "parts": [{"type": "text", "content": "Hi"}]},
                 ],
             ),
@@ -435,7 +495,9 @@ def test_system_instructions_are_not_added_beside_a_system_message():
 
     messages = built["raw_data"]["attributes"]["llm"]["input_messages"]
     assert [m["message"]["role"] for m in messages] == ["system", "user"]
-    assert messages[0]["message"]["contents"][0]["message_content"]["text"] == "Be kind."
+    assert (
+        messages[0]["message"]["contents"][0]["message_content"]["text"] == "Be kind."
+    )
 
 
 def test_system_instructions_are_not_added_over_an_openinference_system_message():
@@ -466,10 +528,20 @@ def test_tool_span_keeps_its_call_arguments_and_result_beside_messages():
             "gen_ai.tool.call.arguments": json.dumps({"order_id": "NW-1077"}),
             "gen_ai.tool.call.result": json.dumps({"status": "shipped"}),
             "gen_ai.input.messages": json.dumps(
-                [{"role": "user", "parts": [{"type": "text", "content": "Where is NW-1077?"}]}],
+                [
+                    {
+                        "role": "user",
+                        "parts": [{"type": "text", "content": "Where is NW-1077?"}],
+                    }
+                ],
             ),
             "gen_ai.output.messages": json.dumps(
-                [{"role": "assistant", "parts": [{"type": "text", "content": "It shipped."}]}],
+                [
+                    {
+                        "role": "assistant",
+                        "parts": [{"type": "text", "content": "It shipped."}],
+                    }
+                ],
             ),
         },
     )
@@ -509,7 +581,12 @@ def test_tool_span_keeps_an_empty_call_result():
             "gen_ai.tool.name": "cancel_order",
             "gen_ai.tool.call.result": "",
             "gen_ai.output.messages": json.dumps(
-                [{"role": "assistant", "parts": [{"type": "text", "content": "Cancelled."}]}],
+                [
+                    {
+                        "role": "assistant",
+                        "parts": [{"type": "text", "content": "Cancelled."}],
+                    }
+                ],
             ),
         },
     )
@@ -528,7 +605,12 @@ def test_openinference_input_messages_win_over_gen_ai_input_messages():
             "llm.input_messages.0.message.role": "user",
             "llm.input_messages.0.message.content": "Where is NW-1077?",
             "gen_ai.input.messages": json.dumps(
-                [{"role": "system", "parts": [{"type": "text", "content": "Be brief."}]}],
+                [
+                    {
+                        "role": "system",
+                        "parts": [{"type": "text", "content": "Be brief."}],
+                    }
+                ],
             ),
         },
     )

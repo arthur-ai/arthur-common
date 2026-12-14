@@ -80,7 +80,7 @@ class SpanNormalizationService:
         except Exception as e:
             logger.error(f"Error deserializing nested JSON fields: {e}", exc_info=True)
 
-        return cast(dict[str, Any], nested)
+        return nested
 
     def _convert_otel_to_flat_dict(
         self,
