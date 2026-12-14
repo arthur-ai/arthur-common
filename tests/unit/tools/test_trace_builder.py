@@ -1,4 +1,5 @@
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -539,3 +540,45 @@ def test_openinference_input_messages_win_over_gen_ai_input_messages():
     assert [m["message"] for m in messages] == [
         {"role": "user", "content": "Where is NW-1077?"},
     ]
+
+
+def _build_within(spans: list[ProviderSpan], seconds: float = 5) -> list[dict]:
+    """Builds rows on a daemon thread, so a builder that never returns fails the
+    test instead of hanging the run."""
+    result: list[list[dict]] = []
+    worker = threading.Thread(
+        target=lambda: result.append(TraceBuilder().build_trace_rows(spans)),
+        daemon=True,
+    )
+    worker.start()
+    worker.join(seconds)
+    assert result, "build_trace_rows did not return"
+    return result[0]
+
+
+def test_parent_cycle_does_not_stop_the_build():
+    spans = [
+        make_span("agent", {"openinference.span.kind": "AGENT"}, parent_span_id="llm"),
+        make_span(
+            "llm",
+            {"openinference.span.kind": "LLM", "input.value": "hi"},
+            parent_span_id="agent",
+            offset_seconds=1,
+        ),
+    ]
+
+    [row] = _build_within(spans)
+
+    assert row["span_count"] == 2
+
+
+def test_span_that_is_its_own_parent_does_not_stop_the_build():
+    span = make_span(
+        "agent",
+        {"openinference.span.kind": "AGENT"},
+        parent_span_id="agent",
+    )
+
+    [row] = _build_within([span])
+
+    assert row["span_count"] == 1

@@ -169,9 +169,15 @@ class TraceBuilder:
             ):
                 continue
             descendants = []
+            # Spans already walked, so a parent cycle or a span that is its own
+            # parent ends the walk
+            seen = {span["span_id"]}
             pending = list(children[(span["trace_id"], span["span_id"])])
             while pending:
                 child = pending.pop()
+                if child["span_id"] in seen:
+                    continue
+                seen.add(child["span_id"])
                 descendants.append(child)
                 pending += children[(child["trace_id"], child["span_id"])]
             model_calls = sorted(
