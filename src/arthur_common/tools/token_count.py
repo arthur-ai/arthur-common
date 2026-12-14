@@ -93,6 +93,15 @@ def count_tokens_from_messages(
             message_data = msg.get("message", {})
             role = message_data.get("role")
             content = message_data.get("content")
+            if not content:
+                # Text parts of the message's contents, when it has no single content
+                content = "\n".join(
+                    part["message_content"]["text"]
+                    for part in message_data.get("contents") or []
+                    if isinstance(part, dict)
+                    and isinstance(part.get("message_content"), dict)
+                    and isinstance(part["message_content"].get("text"), str)
+                )
 
             # Only include messages with content
             if content:
