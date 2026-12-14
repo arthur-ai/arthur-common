@@ -582,3 +582,18 @@ def test_span_that_is_its_own_parent_does_not_stop_the_build():
     [row] = _build_within([span])
 
     assert row["span_count"] == 1
+
+
+def test_traces_are_ordered_by_start_instant_across_utc_offsets():
+    # 12:00 at UTC-5 is 17:00 UTC, later than 13:00 UTC, though it sorts first as text
+    later = make_span("later", {}, trace_id="later")
+    utc_minus_5 = timezone(timedelta(hours=-5))
+    later["start_time"] = datetime(2026, 12, 1, 12, tzinfo=utc_minus_5)
+    later["end_time"] = later["start_time"] + timedelta(seconds=1)
+    earlier = make_span("earlier", {}, trace_id="earlier")
+    earlier["start_time"] = datetime(2026, 12, 1, 13, tzinfo=timezone.utc)
+    earlier["end_time"] = earlier["start_time"] + timedelta(seconds=1)
+
+    rows = TraceBuilder().build_trace_rows([later, earlier])
+
+    assert [row["trace_id"] for row in rows] == ["earlier", "later"]

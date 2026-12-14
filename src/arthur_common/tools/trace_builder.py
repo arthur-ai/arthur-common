@@ -77,7 +77,8 @@ class TraceBuilder:
             self._build_trace(trace_id, trace_spans, task_id)
             for trace_id, trace_spans in spans_by_trace.items()
         ]
-        return sorted(rows, key=lambda row: row["start_time"])
+        # By instant, not by the ISO text, which orders differently across UTC offsets
+        return sorted(rows, key=lambda row: datetime.fromisoformat(row["start_time"]))
 
     def _build_span(
         self,
