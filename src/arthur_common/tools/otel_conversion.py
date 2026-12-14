@@ -430,26 +430,51 @@ class OtelConversionService:
 
         attrs: dict[str, Any] = {}
         all_converted = True
+        # Messages added by splitting, which move the later messages along
+        added = 0
         for msg_idx, msg in enumerate(messages):
             if not isinstance(msg, dict):
                 continue
 
-            msg_prefix = f"{dest_prefix}.{msg_idx}."
-
-            # Set role
             role = msg.get("role")
-            if role:
-                attrs[f"{msg_prefix}{MessageAttributes.MESSAGE_ROLE}"] = str(role)
+            # Each tool call response is its own message, with its own call id
+            for parts in self._split_tool_call_responses(msg.get("parts", [])):
+                msg_prefix = f"{dest_prefix}.{msg_idx + added}."
 
-            # Process parts
-            parts = msg.get("parts", [])
-            if not self._process_message_parts(attrs, msg_prefix, parts):
-                all_converted = False
+                # Set role
+                if role:
+                    attrs[f"{msg_prefix}{MessageAttributes.MESSAGE_ROLE}"] = str(role)
+
+                # Process parts
+                if not self._process_message_parts(attrs, msg_prefix, parts):
+                    all_converted = False
+                added += 1
+            added -= 1
 
         # The messages are kept when a part was not converted, so it is not lost
         if not all_converted:
             converted_keys.discard(source_key)
         return attrs, converted_keys
+
+    @staticmethod
+    def _split_tool_call_responses(parts: Any) -> list[Any]:
+        """The message's parts, split before each tool call response after the
+        first, as an OpenInference message has one tool call id."""
+        if not isinstance(parts, list):
+            return [parts]
+        groups: list[list[Any]] = [[]]
+        for part in parts:
+            is_response = (
+                isinstance(part, dict) and part.get("type") == "tool_call_response"
+            )
+            if is_response and any(
+                isinstance(grouped, dict)
+                and grouped.get("type") == "tool_call_response"
+                for grouped in groups[-1]
+            ):
+                groups.append([])
+            groups[-1].append(part)
+        return groups
 
     def _process_message_parts(
         self,
