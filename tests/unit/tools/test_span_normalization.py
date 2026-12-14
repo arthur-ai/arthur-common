@@ -116,3 +116,18 @@ def test_a_decoded_json_string_is_kept_as_it_is():
     attributes = normalize({"metadata": json.dumps("123")})
 
     assert attributes["metadata"] == "123"
+
+
+def test_an_otel_json_value_is_decoded_once():
+    attributes = normalize(
+        [
+            {"key": "metadata", "value": {"stringValue": json.dumps("123")}},
+            {
+                "key": "llm.invocation_parameters",
+                "value": {"stringValue": json.dumps({"temperature": 0.5})},
+            },
+        ],
+    )
+
+    assert attributes["metadata"] == "123"
+    assert attributes["llm"]["invocation_parameters"] == {"temperature": 0.5}

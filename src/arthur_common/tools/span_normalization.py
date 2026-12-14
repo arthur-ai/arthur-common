@@ -56,13 +56,20 @@ class SpanNormalizationService:
         raw_attrs = result.get("attributes", {})
 
         # Convert OTEL format to flat dict first
+        decoded_keys: set[str] = set()
         if isinstance(raw_attrs, list):
             attrs = self._convert_otel_to_flat_dict(raw_attrs)
+            # Values of JSON attributes were decoded in that conversion
+            decoded_keys = {
+                key
+                for key in attrs
+                if self.conventions.get_expected_type(key) == "json"
+            }
         else:
             attrs = raw_attrs
 
         # Deserialize JSON fields based on semantic conventions
-        attrs = self._deserialize_json_attributes(attrs)
+        attrs = self._deserialize_json_attributes(attrs, decoded_keys)
 
         # Handle message.contents with special nesting for message_content
         attrs = self._handle_message_contents(attrs)
@@ -280,7 +287,11 @@ class SpanNormalizationService:
         # Bool or unknown - return as-is
         return value
 
-    def _deserialize_json_attributes(self, attrs: dict[str, Any]) -> dict[str, Any]:
+    def _deserialize_json_attributes(
+        self,
+        attrs: dict[str, Any],
+        decoded_keys: set[str] | None = None,
+    ) -> dict[str, Any]:
         """
         Deserialize JSON attributes based on semantic conventions.
 
@@ -292,6 +303,7 @@ class SpanNormalizationService:
 
         Args:
             attrs: Flat dictionary of attributes
+            decoded_keys: Keys whose values were already decoded, kept as they are
 
         Returns:
             Dictionary with JSON fields deserialized
@@ -299,6 +311,10 @@ class SpanNormalizationService:
         result = {}
 
         for key, value in attrs.items():
+            if decoded_keys and key in decoded_keys:
+                result[key] = value
+                continue
+
             # Check if this should be JSON based on semantic conventions
             mime_type_key = key.replace(".value", ".mime_type")
             mime_type = attrs.get(mime_type_key)
