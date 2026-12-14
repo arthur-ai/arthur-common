@@ -12,6 +12,19 @@ from arthur_common.models.request_schemas import (
 onboarding_id_desc = "An identifier to assign to the created model to make it easy to retrieve. Used by the UI during the GenAI model creation flow."
 
 
+class TraceSource(BaseModel):
+    """Where an agent's traces are read when they are in another tool: a trace
+    provider's connector, and the provider's project the agent's traces are in."""
+
+    connector_id: UUID = Field(
+        description="The id of the trace provider's connector to read traces through.",
+    )
+    provider_project: str = Field(
+        description="The provider's project holding the agent's traces, for example "
+        "the agent's gen_ai.agent.name in Google Cloud Trace.",
+    )
+
+
 class CreateModelTaskJobSpec(BaseModel):
     job_type: Literal["create_model_task"] = "create_model_task"
     connector_id: UUID = Field(
@@ -32,6 +45,11 @@ class CreateModelTaskJobSpec(BaseModel):
     agent_metadata: Optional[AgentMetadata] = Field(
         default=None,
         description="Metadata for registered agents.",
+    )
+    trace_source: Optional[TraceSource] = Field(
+        default=None,
+        description="Set when the agent's traces are in another tool: the traces "
+        "dataset reads them through this connector instead of the task's engine.",
     )
 
 
