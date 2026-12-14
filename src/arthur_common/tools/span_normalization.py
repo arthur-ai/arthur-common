@@ -11,12 +11,14 @@ import json
 import logging
 from typing import Any, cast
 
-from benedict import benedict
-
 from arthur_common.tools.span_semantic_conventions import SpanSemanticConventions
 from arthur_common.tools.trace_utils import value_dict_to_value
 
 logger = logging.getLogger(__name__)
+
+
+class _AttributeTree(dict[str, Any]):
+    """A dict built from dotted attribute keys, as opposed to an attribute value."""
 
 
 class SpanNormalizationService:
@@ -41,8 +43,8 @@ class SpanNormalizationService:
         1. Converts OTEL format (list of key-value pairs) to flat dict
         2. Deserializes JSON fields based on semantic conventions
         3. Handles nested message.contents with special message_content nesting
-        4. Uses benedict to unflatten dot notation to nested structure
-        5. Converts numeric keys to lists
+        4. Unflattens dotted attribute keys to a nested structure
+        5. Converts numeric keys of that structure to lists
 
         Args:
             span: Raw span dictionary (may have OTEL format attributes)
@@ -65,15 +67,12 @@ class SpanNormalizationService:
         # Handle message.contents with special nesting for message_content
         attrs = self._handle_message_contents(attrs)
 
-        result["attributes"] = attrs
-
-        # Use benedict to unflatten dot notation to nested dicts for entire span structure
-        # Keypath separator is set to / to avoid conflicts with the dot notation.
-        b = benedict(result, keypath_separator="/")
-        # Unflatten the dot notation to nested dicts.
-        # Separator is set to . to match the dot notation.
-        b = b.unflatten(separator=".")
-        nested = self._convert_numeric_keys_to_lists(b)
+        # Unflatten the dotted attribute keys to nested dicts. Only the keys are
+        # split: values, such as deserialized JSON payloads, are kept as they are.
+        result["attributes"] = self._convert_numeric_keys_to_lists(
+            self._unflatten_attributes(attrs),
+        )
+        nested = result
 
         # Deserialize any remaining JSON strings in nested structures (e.g., tool_call arguments)
         try:
@@ -322,33 +321,52 @@ class SpanNormalizationService:
 
         return result
 
-    def _convert_numeric_keys_to_lists(
-        self,
-        d: dict[str, Any] | list[Any],
-    ) -> list[Any] | dict[str, Any]:
+    def _unflatten_attributes(self, attrs: dict[str, Any]) -> _AttributeTree:
         """
-        Recursively convert dictionaries with numeric keys to lists.
+        Nest dotted attribute keys: "llm.model_name" becomes {"llm": {"model_name": ...}}.
+
+        A later key replaces an earlier value at the same path, as before.
 
         Args:
-            d: Dictionary or other data structure to process
+            attrs: Flat dictionary of attributes
 
         Returns:
-            Converted data structure with numeric-keyed dicts converted to lists
+            Nested attribute tree; attribute values are not changed
         """
-        if isinstance(d, dict):
-            # Check if all keys are numeric strings
-            if all(k.isdigit() for k in d.keys()):
-                # Sort by numeric value and convert to list
-                return [
-                    self._convert_numeric_keys_to_lists(d[k])
-                    for k in sorted(d.keys(), key=int)
-                ]
-            else:
-                return {k: self._convert_numeric_keys_to_lists(v) for k, v in d.items()}
-        elif isinstance(d, list):
-            return [self._convert_numeric_keys_to_lists(x) for x in d]
-        else:
+        tree = _AttributeTree()
+        for key, value in attrs.items():
+            *path, leaf = key.split(".")
+            node = tree
+            for part in path:
+                child = node.get(part)
+                if not isinstance(child, _AttributeTree):
+                    child = node[part] = _AttributeTree()
+                node = child
+            node[leaf] = value
+        return tree
+
+    def _convert_numeric_keys_to_lists(self, d: Any) -> Any:
+        """
+        Recursively convert indexed attribute containers (numeric keys) to lists.
+
+        Only dicts built from dotted attribute keys are converted; attribute values
+        such as deserialized JSON payloads are kept as they are.
+
+        Args:
+            d: Attribute tree or attribute value to process
+
+        Returns:
+            Converted data structure with numeric-keyed containers converted to lists
+        """
+        if not isinstance(d, _AttributeTree):
             return d
+        if d and all(k.isdigit() for k in d.keys()):
+            # Sort by numeric value and convert to list
+            return [
+                self._convert_numeric_keys_to_lists(d[k])
+                for k in sorted(d.keys(), key=int)
+            ]
+        return {k: self._convert_numeric_keys_to_lists(v) for k, v in d.items()}
 
     def _deserialize_nested_json_fields(self, obj: Any) -> Any:
         """

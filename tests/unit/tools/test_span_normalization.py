@@ -1,0 +1,48 @@
+import json
+
+from arthur_common.tools.span_normalization import SpanNormalizationService
+from arthur_common.tools.span_semantic_conventions import SpanSemanticConventions
+
+
+def normalize(attributes) -> dict:
+    span = {"name": "span", "attributes": attributes}
+    return SpanNormalizationService().normalize_span_to_nested_dict(span)["attributes"]
+
+
+def test_attribute_key_with_a_slash_is_kept():
+    attributes = normalize({"/http/method": "GET", "llm.model_name": "gpt-4o"})
+
+    assert attributes["/http/method"] == "GET"
+    assert attributes["llm"] == {"model_name": "gpt-4o"}
+
+
+def test_dotted_keys_inside_a_json_value_are_kept():
+    attributes = normalize({"metadata": json.dumps({"user.tier": "gold"})})
+
+    assert attributes["metadata"] == {"user.tier": "gold"}
+
+
+def test_numeric_keys_inside_a_json_value_stay_a_dict():
+    attributes = normalize({"metadata": json.dumps({"2025": "value"})})
+
+    assert attributes["metadata"] == {"2025": "value"}
+
+
+def test_empty_json_object_stays_a_dict():
+    attributes = normalize({"metadata": json.dumps({"filters": {}})})
+
+    assert attributes["metadata"] == {"filters": {}}
+
+
+def test_indexed_attributes_become_lists():
+    attributes = normalize(
+        {
+            "llm.input_messages.1.message.content": "second",
+            "llm.input_messages.0.message.content": "first",
+        },
+    )
+
+    assert attributes["llm"]["input_messages"] == [
+        {"message": {"content": "first"}},
+        {"message": {"content": "second"}},
+    ]
