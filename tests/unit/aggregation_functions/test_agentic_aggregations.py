@@ -10,6 +10,7 @@ from arthur_common.aggregations.functions.agentic_aggregations import (
     AgenticAnnotationCostDistributionAggregation,
     AgenticAnnotationCostSumAggregation,
     AgenticAnnotationCountAggregation,
+    AgenticGuardrailSpanRuleCountAggregation,
     AgenticLLMSpanLatencyAggregation,
     AgenticLLMSpanTokenCostSumAggregation,
     AgenticSpanCountAggregation,
@@ -725,6 +726,64 @@ def test_tool_span_count(agentic_metadata_conn):
         # Verify all counts are positive
         for point in series.values:
             assert point.value > 0
+
+
+def test_guardrail_span_counts_counts_rule_results_by_side():
+    conn = connect(":memory:")
+    dataset_ref = DatasetReference(
+        dataset_name="guardrail_traces",
+        dataset_table_name="guardrail_traces",
+        dataset_id=uuid4(),
+    )
+    conn.sql(
+        f"""
+        CREATE TABLE {dataset_ref.dataset_table_name} (
+            user_id VARCHAR,
+            start_time TIMESTAMP,
+            spans STRUCT(span_kind VARCHAR, span_name VARCHAR, output_content VARCHAR)[]
+        )
+        """,
+    )
+
+    def guardrail(name: str, *results: tuple[str, str, str]) -> dict:
+        rule_results = [
+            {"name": rule_name, "rule_type": rule_type, "result": result}
+            for rule_name, rule_type, result in results
+        ]
+        return {
+            "span_kind": "GUARDRAIL",
+            "span_name": name,
+            "output_content": json.dumps({"blocked": True, "rule_results": rule_results}),
+        }
+
+    spans = [
+        guardrail(
+            "guardrail.validate_prompt",
+            ("Prompt Injection", "PromptInjectionRule", "Fail"),
+            ("PII", "PIIDataRule", "Pass"),
+        ),
+        guardrail("guardrail.validate_response", ("Toxicity", "ToxicityRule", "Fail")),
+        {"span_kind": "LLM", "span_name": "call_llm", "output_content": "It shipped."},
+    ]
+    conn.execute(
+        f"INSERT INTO {dataset_ref.dataset_table_name} VALUES (?, ?, ?)",
+        ["user-1", "2026-12-14 12:01:00", spans],
+    )
+
+    metrics = AgenticGuardrailSpanRuleCountAggregation().aggregate(conn, dataset_ref)
+
+    assert len(metrics) == 1
+    assert metrics[0].name == "guardrail_span_counts"
+    counts = {}
+    for series in metrics[0].numeric_series:
+        dims = {d.name: d.value for d in series.dimensions}
+        key = (dims["location"], dims["rule_type"], dims["result"], dims["name"])
+        counts[key] = sum(point.value for point in series.values)
+    assert counts == {
+        ("prompt", "PromptInjectionRule", "Fail", "Prompt Injection"): 1,
+        ("prompt", "PIIDataRule", "Pass", "PII"): 1,
+        ("response", "ToxicityRule", "Fail", "Toxicity"): 1,
+    }
 
 
 # LLM Span Latency Tests

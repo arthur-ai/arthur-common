@@ -1543,6 +1543,97 @@ class AgenticToolSpanCountAggregation(NumericAggregationFunction):
         return [metric]
 
 
+class AgenticGuardrailSpanRuleCountAggregation(NumericAggregationFunction):
+    """Aggregation that counts the rule results in guardrail spans."""
+
+    METRIC_NAME = "guardrail_span_counts"
+
+    @staticmethod
+    def id() -> UUID:
+        return UUID("38b0fb0e-6930-4e53-b390-30090946f13b")
+
+    @staticmethod
+    def display_name() -> str:
+        return "Guardrail Span Rule Result Count"
+
+    @staticmethod
+    def description() -> str:
+        return (
+            "Metric that counts the rule results guardrail spans report, grouped by whether "
+            "they checked the prompt or the response, the rule type, the result and the rule name."
+        )
+
+    @staticmethod
+    def reported_aggregations() -> list[BaseReportedAggregation]:
+        return [
+            BaseReportedAggregation(
+                metric_name=AgenticGuardrailSpanRuleCountAggregation.METRIC_NAME,
+                description=AgenticGuardrailSpanRuleCountAggregation.description(),
+            ),
+        ]
+
+    def aggregate(
+        self,
+        ddb_conn: DuckDBPyConnection,
+        dataset: Annotated[
+            DatasetReference,
+            MetricDatasetParameterAnnotation(
+                friendly_name="Dataset",
+                description="The agentic trace metadata dataset containing spans.",
+                dataset_kind=DatasetKind.TRACES,
+            ),
+        ],
+    ) -> list[NumericMetric]:
+        # A guardrail span's output holds the validate response's rule results.
+        results = ddb_conn.sql(
+            f"""
+            WITH spans AS (
+                SELECT start_time, user_id, unnest(spans) AS span
+                FROM {dataset.dataset_table_name}
+                WHERE spans IS NOT NULL
+            ),
+            rules AS (
+                SELECT
+                    start_time,
+                    user_id,
+                    span.span_name AS span_name,
+                    unnest(
+                        from_json(
+                            json_extract(span.output_content, '$.rule_results'),
+                            '[{{"name": "VARCHAR", "rule_type": "VARCHAR", "result": "VARCHAR"}}]'
+                        )
+                    ) AS rule
+                FROM spans
+                WHERE UPPER(span.span_kind) = 'GUARDRAIL'
+                    AND json_valid(span.output_content)
+            )
+            SELECT
+                time_bucket(INTERVAL '5 minutes', start_time) AS ts,
+                user_id,
+                CASE WHEN span_name LIKE '%response%' THEN 'response' ELSE 'prompt' END AS location,
+                rule.rule_type AS rule_type,
+                rule.result AS result,
+                rule.name AS name,
+                COUNT(*) AS count
+            FROM rules
+            GROUP BY ts, user_id, location, rule_type, result, name
+            ORDER BY ts DESC;
+            """,
+        ).df()
+
+        if results.empty:
+            return []
+
+        series = self.group_query_results_to_numeric_metrics(
+            results,
+            "count",
+            ["user_id", "location", "rule_type", "result", "name"],
+            "ts",
+        )
+        metric = self.series_to_metric(self.METRIC_NAME, series)
+        return [metric]
+
+
 class AgenticToolSpanLatencyAggregation(SketchAggregationFunction):
     """Aggregation that reports the distribution of tool span latencies in milliseconds."""
 
