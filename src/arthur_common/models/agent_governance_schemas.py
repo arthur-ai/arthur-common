@@ -1482,6 +1482,7 @@ class ProvenanceSource(BaseModel):
         record's, which is always absent; keeping one across reports means merging
         against the entry already held, which only the caller has.
         """
+        trace_source = getattr(source.root, "trace_source", None)
         return cls(
             source_class=source.root.SOURCE_CLASS,
             source_id=source_id,
@@ -1491,7 +1492,7 @@ class ProvenanceSource(BaseModel):
             last_seen=last_seen,
             external_id=external_id,
             last_scanned=last_scanned,
-            trace_source=getattr(source.root, "trace_source", None),
+            trace_source=trace_source.model_copy(deep=True) if trace_source else None,
         )
 
 
