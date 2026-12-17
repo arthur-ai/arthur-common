@@ -65,6 +65,11 @@ class CreateModelLinkTaskJobSpec(BaseModel):
         default=None,
         description=onboarding_id_desc,
     )
+    trace_source: Optional[TraceSource] = Field(
+        default=None,
+        description="Set when the agent's traces are in another tool: the traces "
+        "dataset reads them through this connector instead of the task's engine.",
+    )
 
 
 class UpdateModelTaskRulesJobSpec(BaseModel):

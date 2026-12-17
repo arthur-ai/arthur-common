@@ -840,6 +840,27 @@ class ManualAgentCreationSource(AgentCreationSourceBase):
 # fourth.
 
 
+class AgentTraceSource(BaseModel):
+    """Where a discovered agent's traces can be read: a connector of this type finds
+    them by the locator."""
+
+    connector_type: str = Field(
+        description="The connector type that reads the traces, e.g. 'google_cloud_trace'.",
+    )
+    locator: str = Field(
+        description="The value the connector finds the agent's traces by.",
+    )
+    connector_fields: dict[str, str] = Field(
+        default_factory=dict,
+        description="The connector's non-secret fields, e.g. its project.",
+    )
+    secret_fields: dict[str, str] = Field(
+        default_factory=dict,
+        description="Each secret connector field, mapped to the discovery source "
+        "credential that fills it.",
+    )
+
+
 class DiscoveryAgentCreationSource(AgentCreationSourceBase):
     """Base for the discovery categories. Not a union member itself."""
 
@@ -904,6 +925,11 @@ class CloudAgentCreationSource(DiscoveryAgentCreationSource):
     )
 
     type: Literal["CLOUD"] = "CLOUD"
+
+    trace_source: Optional[AgentTraceSource] = Field(
+        default=None,
+        description="Where the agent's traces can be read, when the source knows.",
+    )
 
     @model_validator(mode="after")
     def _region_is_part_of_the_address(self) -> "CloudAgentCreationSource":
@@ -1427,6 +1453,10 @@ class ProvenanceSource(BaseModel):
         "staleness is derived from. Absent for OTEL, manual and legacy GCP agents, "
         "and from producers that predate it.",
     )
+    trace_source: Optional[AgentTraceSource] = Field(
+        default=None,
+        description="Where the agent's traces can be read, as the source reported.",
+    )
 
     @classmethod
     def from_creation_source(
@@ -1452,6 +1482,7 @@ class ProvenanceSource(BaseModel):
         record's, which is always absent; keeping one across reports means merging
         against the entry already held, which only the caller has.
         """
+        trace_source = getattr(source.root, "trace_source", None)
         return cls(
             source_class=source.root.SOURCE_CLASS,
             source_id=source_id,
@@ -1461,6 +1492,7 @@ class ProvenanceSource(BaseModel):
             last_seen=last_seen,
             external_id=external_id,
             last_scanned=last_scanned,
+            trace_source=trace_source.model_copy(deep=True) if trace_source else None,
         )
 
 

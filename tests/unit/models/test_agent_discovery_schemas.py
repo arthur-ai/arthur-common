@@ -17,6 +17,7 @@ from arthur_common.models.agent_governance_schemas import (
     DISCOVERY_SOURCE_CLASSES,
     AgentCreationSource,
     AgentObservations,
+    AgentTraceSource,
     CloudAgentCreationSource,
     Detection,
     DiscoveryCreationSourceUnion,
@@ -248,6 +249,23 @@ class TestProvenanceFromCreationSource:
         source = AgentCreationSource.model_validate(SPLUNK_SOURCE)
         entry = ProvenanceSource.from_creation_source(source)
         assert entry.address == source.root.address
+
+    def test_carries_where_a_cloud_agents_traces_are(self):
+        trace_source = {
+            "connector_type": "google_cloud_trace",
+            "locator": "order_helper",
+        }
+        source = AgentCreationSource.model_validate(
+            {**CLOUD_SOURCE, "trace_source": trace_source}
+        )
+        entry = ProvenanceSource.from_creation_source(source)
+        assert entry.trace_source == AgentTraceSource(**trace_source)
+        assert (
+            ProvenanceSource.from_creation_source(
+                AgentCreationSource.model_validate(SPLUNK_SOURCE)
+            ).trace_source
+            is None
+        )
 
     def test_legacy_gcp_source_yields_a_cloud_entry_with_an_address(self):
         """A caller building provenance never learns GCP has its own shape."""
