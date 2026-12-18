@@ -1,9 +1,11 @@
 import re
 
 import pytest
+from litellm.types.utils import LlmProviders
 
 from arthur_common.models.llm_model_providers import (
     LLMConfigSettings,
+    ModelProvider,
     ToolChoice,
     ToolChoiceEnum,
 )
@@ -37,3 +39,11 @@ def test_tool_choice_accepts_enum_and_specific_function(
     settings = LLMConfigSettings.model_validate({"tool_choice": value})
 
     assert isinstance(settings.tool_choice, expected_type)
+
+
+@pytest.mark.parametrize("provider", list(ModelProvider))
+def test_model_provider_values_are_litellm_providers(
+    provider: ModelProvider,
+) -> None:
+    # Values are used as the litellm model prefix ("<provider>/<model>").
+    assert LlmProviders(provider.value)
