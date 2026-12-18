@@ -1,11 +1,89 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Self, Union
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .enums import EvalType
 from .llm_model_providers import LLMBaseConfigSettings, ModelProvider
+
+
+class BinaryOutputFormat(BaseModel):
+    """The judge answers yes or no. Yes passes."""
+
+    type: Literal["binary"] = "binary"
+    pass_threshold: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description=(
+            "Pass when the probability of 'yes' is at least this value. Only for "
+            "models that return a probability (ScaleDown decisions); defaults to 0.5 there."
+        ),
+    )
+
+
+class ChoiceOption(BaseModel):
+    name: str = Field(
+        min_length=1, description="Key the judge returns for this option."
+    )
+    description: str = Field(
+        min_length=1,
+        description="When the judge should pick this option.",
+    )
+    passes: bool = Field(description="Whether picking this option passes the eval.")
+
+
+class ChoiceOutputFormat(BaseModel):
+    """The judge picks one of several options. Each option passes or fails."""
+
+    type: Literal["choice"] = "choice"
+    options: List[ChoiceOption] = Field(
+        min_length=2,
+        description="Options the judge picks from.",
+    )
+
+    @model_validator(mode="after")
+    def check_options(self) -> Self:
+        names = [option.name for option in self.options]
+        if len(set(names)) != len(names):
+            raise ValueError("Choice option names must be unique.")
+        if all(option.passes for option in self.options) or not any(
+            option.passes for option in self.options
+        ):
+            raise ValueError("At least one choice option must pass and one must fail.")
+        return self
+
+
+class ScoreOutputFormat(BaseModel):
+    """The judge places the answer on an ordered scale of levels."""
+
+    type: Literal["score"] = "score"
+    levels: List[str] = Field(
+        min_length=2,
+        max_length=10,
+        description="Level descriptions, lowest first. Level i scores i.",
+    )
+    pass_threshold: float = Field(
+        ge=0,
+        description="Pass when the score is at least this value.",
+    )
+
+    @model_validator(mode="after")
+    def check_threshold(self) -> Self:
+        if any(not level for level in self.levels):
+            raise ValueError("Score levels must not be empty.")
+        if self.pass_threshold > len(self.levels) - 1:
+            raise ValueError(
+                f"pass_threshold must be at most {len(self.levels) - 1}, the highest level's score.",
+            )
+        return self
+
+
+EvalOutputFormat = Annotated[
+    Union[BinaryOutputFormat, ChoiceOutputFormat, ScoreOutputFormat],
+    Field(discriminator="type"),
+]
 
 
 class Eval(BaseModel):
@@ -50,6 +128,11 @@ class Eval(BaseModel):
         description="Time that this llm eval was deleted",
     )
     version: int = Field(default=1, description="Version of the llm eval")
+    output_format: Optional[EvalOutputFormat] = Field(
+        default=None,
+        title="EvalOutputFormat",
+        description="What the judge decides and how that maps to pass/fail. None means binary. None for ML evals.",
+    )
 
     def has_been_deleted(self) -> bool:
         return self.deleted_at is not None
