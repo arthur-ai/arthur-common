@@ -20,6 +20,7 @@ class ModelProvider(str, Enum):
     VERTEX_AI = "vertex_ai"
     VLLM = "hosted_vllm"
     AZURE = "azure"
+    SCALEDOWN = "scaledown"
 
     # not supporting for v0
     # SAGEMAKER = "sagemaker"
