@@ -167,6 +167,7 @@ class RunsOn(str, Enum):
     AWS = "aws"
     AZURE = "azure"
     GCP = "gcp"
+    CLOUDFLARE = "cloudflare"
     ENDPOINT = "endpoint"
     """A managed endpoint -- a laptop or desktop rather than a hosted environment.
 
